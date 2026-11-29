@@ -408,7 +408,7 @@ A derivation noted rule is a rule that carries a note naming the skill section o
 | Antigravity | A plugin alteration with its manifest in the .antigravity directory as `plugin.json` and its PreToolUse hook wiring. [the Antigravity plugin brief](docs/antigravity-plugin-brief.md) |
 | Comate | A byte identical skill copy on the native project path under `.comate/skills/`, with the canonical folder standing on the shared project path the host record names. [the Comate brief](docs/comate-brief.md) |
 
-A Trae adaptation ships nothing, because no Trae skill or plugin surface stands in the primary docs, so the build stands deferred with no Trae brief, gate script or manifest.
+A Trae adaptation ships nothing. TRAE now officially supports Agent Skills on the open standard in its primary docs, so the deferral that waited on that surface stands converted and the build stands as an open build decision, with no Trae brief, gate script or manifest in the tree.
 
 ## Usage
 

@@ -2795,9 +2795,9 @@ class TestCheckSubmissions(unittest.TestCase):
         problems = self.mutate_text(
             CLAUDE_PACK,
             lambda t: t.replace(
-                "holds 287 files", "holds 236 files"))
+                "holds 288 files", "holds 236 files"))
         self.assertTrue(
-            any("287 files" in p for p in problems), problems)
+            any("288 files" in p for p in problems), problems)
 
     def test_the_pack_figures_match_the_measured_tree(self):
         # SC3. The Claude pack states its tree figures in the

@@ -10037,12 +10037,12 @@ class TestTreeFigureCensus(unittest.TestCase):
     # tree the pack describes.
     PACK = ROOT / "docs" / "submission-claude.md"
     COUNT = (
-        "The repo holds 287 files and tens of megabytes in "
+        "The repo holds 288 files and tens of megabytes in "
         "total, as restated on 2026-11-11 against the tree "
         "that now holds that count."
     )
     CAP = (
-        "at 287 files against a cap of 512 files"
+        "at 288 files against a cap of 512 files"
     )
     LARGEST = (
         "Its largest file is the demo recording at "
@@ -10053,8 +10053,8 @@ class TestTreeFigureCensus(unittest.TestCase):
         mod = load_script("check_submissions")
         measured = mod.tree_measurements(ROOT)
         self.assertIsNotNone(measured)
-        self.assertEqual(measured["count"], 287)
-        self.assertEqual(measured["scan_files"], 287)
+        self.assertEqual(measured["count"], 288)
+        self.assertEqual(measured["scan_files"], 288)
         self.assertEqual(measured["largest_size"], 24222065)
         self.assertEqual(
             measured["largest_plain_path"],
@@ -11298,3 +11298,97 @@ class TestOperativeProseCopiesIdentical(unittest.TestCase):
                 for names in groups.values()
             },
         )
+
+
+def trae_stale_ground_sentences(text):
+    """Sentences stating the stale Trae ground by content.
+
+    A sentence stands named when it names Trae and the
+    vendor docs and joins a negation to the surface
+    claim inside the stated window, in any casing, the
+    word surface standing within eight tokens after a
+    no or a not with the word trae standing in the same
+    window.
+    """
+    flat = " ".join(text.split()).lower()
+    named = []
+    for sentence in flat.split("."):
+        tokens = re.findall(r"[a-z0-9]+", sentence)
+        if "trae" not in tokens:
+            continue
+        if "docs" not in tokens and "documentation" not in tokens:
+            continue
+        for index, token in enumerate(tokens):
+            if token not in ("no", "not"):
+                continue
+            window = tokens[index + 1:index + 9]
+            if "surface" in window and "trae" in window:
+                named.append(sentence.strip())
+                break
+    return named
+
+
+class TestTraePosition(unittest.TestCase):
+    """The Trae position the README and the docs index state.
+
+    Round 35 spec Minor 1. Both homes stated the Build 18
+    deferral ground in the present tense after the programme
+    re-check of 2026-11-16 converted the deferral on the
+    vendor its own primary evidence, so the ground sentence
+    stood false in the two reader facing homes. The position
+    now stands restated in its converted form in both homes,
+    and this pin fails if either home returns to the stale
+    ground in the shapes the two methods state, or drops the
+    converted sentence. The first method refuses the stale
+    phrase in its exact form and holds the converted
+    sentence in both homes. The second refuses the ground
+    stated as a negated surface claim in any casing, in a
+    sentence naming Trae and the vendor docs, with the
+    surface standing inside the token window the method
+    states after the negation. The pin states no wider
+    claim, and the ground stated without a negation, or in
+    a sentence naming neither Trae nor the docs, or with
+    its surface standing outside the window, stands outside
+    this pin its stated boundary.
+    """
+
+    STALE = (
+        "no Trae skill or plugin surface stands in the "
+        "primary docs"
+    )
+    CONVERTED = (
+        "TRAE now officially supports Agent Skills on the "
+        "open standard in its primary docs, so the deferral "
+        "that waited on that surface stands converted"
+    )
+
+    def test_trae_position_stands_converted_in_both_homes(self):
+        for rel in ("README.md", "docs/README.md"):
+            flat = " ".join(
+                (ROOT / rel).read_text(encoding="utf-8").split()
+            )
+            self.assertNotIn(self.STALE, flat, rel)
+            self.assertIn(self.CONVERTED, flat, rel)
+            self.assertIn("open build decision", flat, rel)
+
+    def test_trae_stale_ground_content_refused_in_both_homes(self):
+        # Round 35 confirmation Minor 3. The first method
+        # refuses one exact lower case phrase, and the
+        # confirmation carried the stale ground past it in
+        # five wording variants, a paraphrase added after
+        # the converted sentence, the stale sentence with
+        # its capital first letter, a paraphrase added to
+        # the index entry, the ground with its phrase
+        # interrupted by a parenthetical aside, and a
+        # paraphrase folded into the converted sentence
+        # itself as a trailing clause. This method reads
+        # the ground by its content under the boundary the
+        # class docstring states, and the converted
+        # sentence passes it, its one negation standing
+        # before the words trae brief with no surface
+        # standing after it.
+        for rel in ("README.md", "docs/README.md"):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertEqual(
+                trae_stale_ground_sentences(text), [], rel
+            )

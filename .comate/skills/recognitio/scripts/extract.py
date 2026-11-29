@@ -1336,14 +1336,15 @@ def estimate_tokens(text):
     real count between 0.49 and 1.35 times this estimate, so
     on those families the estimate never underprices by a
     multiple and never overprices one by more than about
-    twice. Eight families stand outside that band as named
-    limits, and five of them underprice by a multiple at
+    twice. Nine families stand outside that band as named
+    limits, and six of them underprice by a multiple at
     their worst measured shapes, the unspelled letter
     family at up to about 5.1 times, the digit group
     family at up to about 3.2 times, the repeated mark or
     whitespace family at up to about 3.1 times, the space
-    run word family at up to about 2.6 times and the byte
-    level script family at up to about 2.5 times. A run
+    run word family at up to about 2.6 times, the byte
+    level script family at up to about 2.5 times and the
+    emoji joiner family at up to about 2.22 times. A run
     of unspelled letters, a keyboard walk or a run of rare
     letters standing alone or beside a digit group, prices
     under the letter or embedded or digit readings while a
@@ -1421,7 +1422,31 @@ def estimate_tokens(text):
     them, so the family is exactly the scripts no whole
     character token carries, and translated documents
     and localisation files and comments written in those
-    scripts stand as its ordinary carriers.
+    scripts stand as its ordinary carriers. A text built
+    from emoji signs joined by the zero width joiner
+    character prices each sign by the encoded length
+    rule above while a real tokenizer pays for the
+    joined signs and the joiners apart, so its real
+    count can stand up to about 2.22 times the estimate.
+    The worst measured shapes stand at bare joins of two
+    three byte signs a real tokenizer carries at the
+    byte level, a medical symbol joined to a scales
+    symbol or a gear symbol or to itself, at that
+    figure, and the whole driven population of such
+    signs paired each with itself, eighteen hundred
+    signs and more across the symbol ranges, stands at
+    that same figure, because a sign its real cost
+    cannot pass its byte count while the joiner pays
+    two tokens against its three byte price, so no join
+    of single signs stands past the pair figure and
+    longer chains decline from about 2.17 times toward
+    about 2.08 times as they lengthen. Mixed pairs of a
+    three byte sign with a two token sign stand at
+    about 1.94 times, selector carrying joins at about
+    1.88 times or under, and the profession sequences
+    carrying the variation selector at about 1.5 times,
+    and chat exports and fixture data and reaction text
+    stand as the ordinary carriers of the family.
     It is still an estimate and not a tokenizer, and every surface
     that names a budget names this method beside it.
     """

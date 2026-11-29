@@ -1074,16 +1074,132 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
             self.assertIn(figure, reference)
         # The count word stands in agreement as well. The
         # docstring counts the named limit families at
-        # eight and the reference opens its passage with
+        # nine and the reference opens its passage with
         # the count of the families it goes on to name,
         # so the word cannot drift from the enumeration
         # standing under it in either home.
         self.assertIn(
-            "Eight families stand outside that band", docstring
+            "Nine families stand outside that band", docstring
         )
         self.assertIn(
-            "Eight families stand outside that bound", reference
+            "Nine families stand outside that bound", reference
         )
+
+    def test_emoji_joiner_runs_stand_on_the_named_limit(self):
+        # Round 35 red team Minor 1. Emoji signs joined by
+        # the zero width joiner price each sign at its
+        # encoded length rate while the cl100k tokenizer
+        # pays for the joined signs and the joiners apart,
+        # so the shape stands outside the band and on the
+        # named limit the estimator docstring and the
+        # budget reference print in agreement. The health
+        # worker sequence carrying its variation selector,
+        # a person sign joined to a medical symbol, stands
+        # at an estimate of 4,800 against a real count of
+        # 7,200 at 800 repeats, which is 1.5 times the
+        # estimate and past the band top of 1.35. The bare
+        # form of the same join, without the selector,
+        # stands at an estimate of 4,800 against a real
+        # count of 8,000 at 1,000 repeats.
+        health_worker = "\U0001F9D1\u200D\u2695\uFE0F" * 800
+        estimate = extract_mod.estimate_tokens(health_worker)
+        self.assertEqual(estimate, 4800)
+        self.assertGreater(100 * 7200, 135 * estimate)
+        self.assertLessEqual(9 * 7200, 20 * estimate)
+        bare_join = "\U0001F9D1\u200D\u2695" * 1000
+        estimate = extract_mod.estimate_tokens(bare_join)
+        self.assertEqual(estimate, 4800)
+        self.assertGreater(100 * 8000, 135 * estimate)
+        self.assertLessEqual(9 * 8000, 20 * estimate)
+        # Round 35 confirmation Minor 2. The figure the
+        # fix printed stood measured on joins carrying a
+        # person sign, and the confirmation falsified it
+        # on joins of two three byte signs, which price at
+        # the three byte rate while the tokenizer carries
+        # them at the byte level for three tokens a sign
+        # and pays two tokens for the joiner. A bare pair
+        # of medical symbols stands at an estimate of
+        # 3,600 against a real count of 8,000 at 1,000
+        # repeats, which is the ceiling of the
+        # construction at twenty ninths of the estimate,
+        # and the delta basket drove the whole symbol
+        # range population of such signs paired each with
+        # itself at that same figure, so the named limit
+        # stands at the ceiling and not at one measured
+        # shape. A sign its real cost cannot pass its byte
+        # count is the ground the ceiling rests on, and
+        # the remaining shapes below stand recorded at the
+        # counts the delta drives measured, a mixed pair
+        # with a scales symbol at the pair figure, a mixed
+        # pair with a black sun at 7,000 real, and a chain
+        # of three medical symbols declining to 13,000
+        # real against an estimate of 6,000.
+        for text, priced, real in (
+            ("\u2695\u200D\u2695" * 1000, 3600, 8000),
+            ("\u2695\u200D\u2696" * 1000, 3600, 8000),
+            ("\u2695\u200D\u2600" * 1000, 3600, 7000),
+            ("\u2695\u200D\u2695\u200D\u2695" * 1000, 6000, 13000),
+        ):
+            estimate = extract_mod.estimate_tokens(text)
+            self.assertEqual(estimate, priced)
+            self.assertGreater(100 * real, 135 * estimate)
+            self.assertLessEqual(9 * real, 20 * estimate)
+        homes = (
+            ROOT / ".agents" / "skills" / "recognitio",
+            ROOT / "agent-plugins-package" / "skills"
+            / "recognitio",
+            ROOT / ".cursor-plugin" / "skills" / "recognitio",
+            ROOT / ".comate" / "skills" / "recognitio",
+        )
+        for home in homes:
+            tree = ast.parse(
+                (home / "scripts" / "extract.py").read_text(
+                    encoding="utf-8"
+                )
+            )
+            function = next(
+                node for node in ast.walk(tree)
+                if isinstance(node, ast.FunctionDef)
+                and node.name == "estimate_tokens"
+            )
+            docstring = " ".join(
+                ast.get_docstring(function).split()
+            )
+            reference = " ".join(
+                (
+                    home / "references" / "budget-system.md"
+                ).read_text(encoding="utf-8").split()
+            )
+            self.assertIn(
+                "emoji signs joined by the zero width joiner",
+                docstring, str(home),
+            )
+            self.assertIn(
+                "emoji signs joined by the zero width joiner",
+                reference, str(home),
+            )
+            # The figure stands pinned inside the family
+            # sentence of each home, so an understated
+            # restatement of the family figure fails here
+            # naming its home, and the docstring summary
+            # counts the family among the multiple
+            # underpricers at the same figure.
+            for text in (docstring, reference):
+                sentence = next(
+                    piece for piece in text.split(". ")
+                    if "emoji signs joined by the zero width "
+                    "joiner" in piece
+                )
+                self.assertIn("2.22", sentence, str(home))
+            self.assertIn(
+                "six of them underprice by a multiple",
+                docstring, str(home),
+            )
+            self.assertIn(
+                "the emoji joiner family at up to about "
+                "2.22 times",
+                docstring, str(home),
+            )
 
     def test_the_remaining_named_limits_stand_in_every_home(self):
         # Round 25 red team Minor 1. The underscore family
