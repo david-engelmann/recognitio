@@ -82,7 +82,7 @@ New here. Start with the sixty second quickstart below. It installs nothing and 
 
 **Sixty second quickstart**
 
-Start from a terminal in a folder where you keep code. You need Python 3.10 or newer and git, and nothing else, because the extractor takes no third party dependencies.
+Start from a terminal in a folder where you keep code. You need Python 3.10 or newer and git 2.41 or newer, and nothing else, because the extractor takes no third party dependencies. The extractor reads diff attributes from the head tree through the git option `--attr-source`, which arrived in git 2.41, so an older git stops the run with an unknown option error. The git that Apple ships with its command line tools can stand older than that, as Apple Git 2.39.5 did on the Mac this quickstart was checked on, so check `git --version` before the first run.
 
 
 1. Clone this repo and enter it.
@@ -106,6 +106,12 @@ extract.py \
 ```
 
 3. Read the verdict the run prints. A run that ends on the word verified has passed its recount, and a failed run leaves a standing verified packet and its manifest untouched and reports its failure in its exit code and its message. Where no verified packet stands, a failed run writes one file into the output directory instead, a manifest recording the verified flag false and the error that ended the run, and that lone manifest is the failure receipt of the run, with no packet file beside it.
+
+A clean run prints one line and exits 0. This is the line a run of step 2 printed from a clone under `/tmp/code` on macOS with git 2.47.1.
+
+```text
+recognitio: packet written to /private/tmp/code/recognitio/packet with 2 files, verified
+```
 
 4. Open `packet.md` in the packet folder and read the change inside its enclosing functions with its call sites and tests beside it. The packet file carries the title the pericope for the change, and the pericope is the packet itself, holding the change and the context a reviewer needs to read it, and nothing else. The `manifest.json` file beside it is the manifest receipt for the run.
 
