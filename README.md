@@ -9,7 +9,7 @@ Pulls the relevant changes from a pull request, a commit range or a single commi
 
 For reviewers and the agents who assist them, the packet puts the whole change and its context in hand before they judge a pull request or a commit range they did not write.
 
-[What it does](#what-it-does) · [See it on a real change](#see-it-on-a-real-change) · [How it works](#how-it-works) · [Why](#why) · [Objections](#objections) · [Install](#install) · [Platform adaptations](#platform-adaptations) · [Usage](#usage) · [Going deeper](#going-deeper)
+[What it does](#what-it-does) · [See it on a real change](#see-it-on-a-real-change) · [What it covers](#what-it-covers-and-what-it-does-not) · [Related tools](#related-tools) · [How it works](#how-it-works) · [Why](#why) · [Objections](#objections) · [Install](#install) · [Platform adaptations](#platform-adaptations) · [Usage](#usage) · [Going deeper](#going-deeper)
 
 [![CI passing](https://github.com/david-engelmann/recognitio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/david-engelmann/recognitio/actions/workflows/ci.yml) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -183,6 +183,25 @@ index 0327324..522392d 100644
 The packet excerpt above is trimmed around the ten added lines, with the rest elided where the bracketed lines stand and its fence lines dropped so it can sit inside this file's fence. Both excerpts show the same edit inside semantic_problems, and the packet header names naming_problems because git labels a hunk with the nearest function line above its opening line, and this hunk opens on the def line of semantic_problems itself.
 
 The same packet names the test files that mention the changed code, `tests/test_antigravity.py` at line 47 and `tests/test_devin.py` at lines 20 and 50, and closes with a verification recount recording 2 files with their statuses and old paths, 2 hunks, and 24 added lines and 0 deleted lines, matching the manifest on every count with every tier included. The full packet for this commit runs 630 lines. The complete packet stands in [the examples folder](examples/README.md).
+
+## What it covers and what it does not
+
+| Recognitio does | Recognitio does not |
+| --- | --- |
+| Pull the change out of a pull request, a commit range or a single commit from git objects in the local clone | Read the change from a hosted diff, which can cap file counts and drop patches with no flag |
+| Gather the call sites, imports, definitions and tests that belong with the change, under the caps the packet prints | Promise complete context, because the companion search covers five languages and a budget can shed the history tier |
+| Recount every file, hunk and line by two separate git invocations and mark the packet verified only when both counts agree | Prove the change is correct or safe |
+| Check a packet directory against its schema, its recorded refs and a fresh recount with `scripts/check_packet.py` | Approve, reject or comment on the pull request |
+| Refuse a shallow clone and stop when a ref is missing from the clone, saying to fetch it | Fetch refs or clone anything for you |
+
+## Related tools
+
+| Tool | What it covers |
+| --- | --- |
+| [flighttape](https://github.com/david-engelmann/flighttape) | Records an agent run from any harness as one tape of events, tool calls, diffs, spend, timings and outcome |
+| [badbatch](https://github.com/david-engelmann/badbatch) | Stamps each artifact a run leaves behind with its parents and digest, and walks the stamp graph to list what a bad batch touched |
+| [secondtake](https://github.com/david-engelmann/secondtake) | Compares runs from before and after a setup change and proposes keep, tune or revert with the numbers attached |
+| [paperproof](https://github.com/david-engelmann/paperproof) | Checks an agent work report against the evidence it cites and fails on any claim it cannot verify |
 
 ## How it works
 
