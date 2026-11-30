@@ -195,10 +195,10 @@ The same packet names the test files that mention the changed code, `tests/test_
 | Recognitio does | Recognitio does not |
 | --- | --- |
 | Pull the change out of a pull request, a commit range or a single commit from git objects in the local clone | Read the change from a hosted diff, which can cap file counts and drop patches with no flag |
-| Gather the call sites, imports, definitions and tests that belong with the change, under the caps the packet prints | Promise complete context, because the companion search covers five languages and a budget can shed the history tier |
+| Gather the call sites, imports, definitions and tests that belong with the change, under the caps the packet prints | Promise complete context, because the companion search stops at five languages and a budget can shed the history tier |
 | Recount every file, hunk and line by two separate git invocations and mark the packet verified only when both counts agree | Prove the change is correct or safe |
 | Check a packet directory against its schema, its recorded refs and a fresh recount with `scripts/check_packet.py` | Approve, reject or comment on the pull request |
-| Refuse a shallow clone and stop when a ref is missing from the clone, saying to fetch it | Fetch refs or clone anything for you |
+| Refuse a shallow clone, and in pull request mode stop when a ref is missing from the clone, saying to fetch it | Fetch refs or clone anything for you |
 
 ## Related tools
 
