@@ -491,6 +491,14 @@ A run writes two files into the output directory. The packet file is the reading
 
 The script at `scripts/check_packet.py` validates a packet directory before a review is stamped on it, checking the manifest against the schema at `scripts/packet-manifest.schema.json`, confirming the recorded refs, recounting the recorded change, and reading the packet body against the manifest and the recount, so a packet edited or invented after its run cannot keep the stamp on anything the repository grounds. The one passage the stamp does not recount is the passage of the history tier naming prior pull requests touching the most changed files, which the check holds against the record the manifest carries beside the packet rather than re-deriving it from the repository, because two environments can honestly report different live state for it. The head the manifest records must be the current head of the repository the check runs against, and a packet whose recorded head stands behind that head is refused as stale, where stale names that condition alone and not any decay in the packet. A packet built for a named commit stamps in a checkout standing at that commit.
 
+Stamp a packet directory with the packet check.
+
+```bash
+python3 scripts/\
+check_packet.py \
+  packet
+```
+
 ## Going deeper
 
 The full record stands in [the documentation index](docs/README.md). The brand assets and their builder and the palette record live under docs/brand/. The showcase app under showcase/ renders the worked example packet as a web page, with its four tiers, one hunk in full, and the closing recount, every figure taken from the packet it shows.
