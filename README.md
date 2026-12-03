@@ -9,7 +9,7 @@ Pulls the relevant changes from a pull request, a commit range or a single commi
 
 For reviewers and the agents who assist them, the packet puts the whole change and its context in hand before they judge a pull request or a commit range they did not write.
 
-[What it does](#what-it-does) · [See it on a real change](#see-it-on-a-real-change) · [How it works](#how-it-works) · [Why](#why) · [Objections](#objections) · [Install](#install) · [Platform adaptations](#platform-adaptations) · [Usage](#usage) · [Going deeper](#going-deeper)
+[What it does](#what-it-does) · [See it on a real change](#see-it-on-a-real-change) · [What it covers](#what-it-covers-and-what-it-does-not) · [Related tools](#related-tools) · [How it works](#how-it-works) · [Why](#why) · [Objections](#objections) · [Install](#install) · [Platform adaptations](#platform-adaptations) · [Usage](#usage) · [Going deeper](#going-deeper)
 
 [![CI passing](https://github.com/david-engelmann/recognitio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/david-engelmann/recognitio/actions/workflows/ci.yml) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -82,7 +82,7 @@ New here. Start with the sixty second quickstart below. It installs nothing and 
 
 **Sixty second quickstart**
 
-Start from a terminal in a folder where you keep code. You need Python 3.10 or newer and git, and nothing else, because the extractor takes no third party dependencies.
+Start from a terminal in a folder where you keep code. You need Python 3.10 or newer and git 2.41 or newer, and nothing else, because the extractor takes no third party dependencies. The extractor reads diff attributes from the head tree through the git option `--attr-source`, which arrived in git 2.41, so an older git stops the run with an unknown option error. The git that Apple ships with its command line tools can stand older than that, as Apple Git 2.39.5 did on the Mac this quickstart was checked on, so check `git --version` before the first run.
 
 
 1. Clone this repo and enter it.
@@ -106,6 +106,12 @@ extract.py \
 ```
 
 3. Read the verdict the run prints. A run that ends on the word verified has passed its recount, and a failed run leaves a standing verified packet and its manifest untouched and reports its failure in its exit code and its message. Where no verified packet stands, a failed run writes one file into the output directory instead, a manifest recording the verified flag false and the error that ended the run, and that lone manifest is the failure receipt of the run, with no packet file beside it.
+
+A clean run prints one line and exits 0. This is the line a run of step 2 printed from a clone under `/tmp/code` on macOS with git 2.47.1.
+
+```text
+recognitio: packet written to /private/tmp/code/recognitio/packet with 2 files, verified
+```
 
 4. Open `packet.md` in the packet folder and read the change inside its enclosing functions with its call sites and tests beside it. The packet file carries the title the pericope for the change, and the pericope is the packet itself, holding the change and the context a reviewer needs to read it, and nothing else. The `manifest.json` file beside it is the manifest receipt for the run.
 
@@ -183,6 +189,25 @@ index 0327324..522392d 100644
 The packet excerpt above is trimmed around the ten added lines, with the rest elided where the bracketed lines stand and its fence lines dropped so it can sit inside this file's fence. Both excerpts show the same edit inside semantic_problems, and the packet header names naming_problems because git labels a hunk with the nearest function line above its opening line, and this hunk opens on the def line of semantic_problems itself.
 
 The same packet names the test files that mention the changed code, `tests/test_antigravity.py` at line 47 and `tests/test_devin.py` at lines 20 and 50, and closes with a verification recount recording 2 files with their statuses and old paths, 2 hunks, and 24 added lines and 0 deleted lines, matching the manifest on every count with every tier included. The full packet for this commit runs 630 lines. The complete packet stands in [the examples folder](examples/README.md).
+
+## What it covers and what it does not
+
+| Recognitio does | Recognitio does not |
+| --- | --- |
+| Pull the change out of a pull request, a commit range or a single commit from git objects in the local clone | Read the change from a hosted diff, which can cap file counts and drop patches with no flag |
+| Gather the call sites, imports, definitions and tests that belong with the change, under the caps the packet prints | Promise complete context, because the companion search stops at five languages and a budget can shed the history tier |
+| Recount every file, hunk and line by two separate git invocations and mark the packet verified only when both counts agree | Prove the change is correct or safe |
+| Check a packet directory against its schema, its recorded refs and a fresh recount with `scripts/check_packet.py` | Approve, reject or comment on the pull request |
+| Refuse a shallow clone, and in pull request mode stop when a ref is missing from the clone, saying to fetch it | Fetch refs or clone anything for you |
+
+## Related tools
+
+| Tool | What it covers |
+| --- | --- |
+| [flighttape](https://github.com/david-engelmann/flighttape) | Records an agent run from any harness as one tape of events, tool calls, diffs, spend, timings and outcome |
+| [badbatch](https://github.com/david-engelmann/badbatch) | Stamps each artifact a run leaves behind with its parents and digest, and walks the stamp graph to list what a bad batch touched |
+| [secondtake](https://github.com/david-engelmann/secondtake) | Compares runs from before and after a setup change and proposes keep, tune or revert with the numbers attached |
+| [paperproof](https://github.com/david-engelmann/paperproof) | Checks an agent work report against the evidence it cites and fails on any claim it cannot verify |
 
 ## How it works
 
@@ -465,6 +490,14 @@ Two controls tune a run, a token budget that caps the packet size, counted with 
 A run writes two files into the output directory. The packet file is the reading document, titled the pericope for the change. The pericope is the packet itself, holding the change and the context a reviewer needs to read it, and nothing else. The manifest file is the manifest receipt, with the resolved refs, the producing command, the per file record, the tier accounting, the section headings the packet carries, and the verified flag. A failed run leaves a standing verified packet and its manifest untouched and reports its failure in its exit code and its message. Where no verified packet stands, a failed run writes the manifest alone into the output directory, recording the verified flag false and the error that ended the run, and that lone manifest is the failure receipt of the run.
 
 The script at `scripts/check_packet.py` validates a packet directory before a review is stamped on it, checking the manifest against the schema at `scripts/packet-manifest.schema.json`, confirming the recorded refs, recounting the recorded change, and reading the packet body against the manifest and the recount, so a packet edited or invented after its run cannot keep the stamp on anything the repository grounds. The one passage the stamp does not recount is the passage of the history tier naming prior pull requests touching the most changed files, which the check holds against the record the manifest carries beside the packet rather than re-deriving it from the repository, because two environments can honestly report different live state for it. The head the manifest records must be the current head of the repository the check runs against, and a packet whose recorded head stands behind that head is refused as stale, where stale names that condition alone and not any decay in the packet. A packet built for a named commit stamps in a checkout standing at that commit.
+
+Stamp a packet directory with the packet check.
+
+```bash
+python3 scripts/\
+check_packet.py \
+  packet
+```
 
 ## Going deeper
 
