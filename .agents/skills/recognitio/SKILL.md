@@ -21,7 +21,7 @@ A since ref can ride with any mode for re-review.
 - Range mode takes two refs, A..B or A...B, and extracts what the second proposes against their merge base. It certifies the branch against that merge base, not a later one.
 - Commit mode takes one commit and extracts it against its parent. A root commit extracts against the empty tree and its manifest records no merge base.
 
-Extraction runs against the local clone. A hosted diff is never trusted, because it caps out and drops files in silence, as docs/hosted-diff-evidence.md records. Local git has no file count cap and holds full history. A shallow clone is refused outright, because truncated history would let the packet describe a boundary commit as the whole tree.
+Extraction runs against the local clone. A hosted diff is never trusted, because it caps out and drops files in silence, as docs/hosted-diff-evidence.md records. Local git has no file count cap and holds full history. A shallow clone is refused outright, because truncated history would let the packet describe a boundary commit as the whole tree. The extractor needs git 2.41 or newer, because it reads diff attributes from the head tree through the git option `--attr-source`, which arrived in git 2.41. An older git stops the run with an unknown option error.
 
 ## Workflow
 
