@@ -11349,7 +11349,11 @@ class TestTraePosition(unittest.TestCase):
     claim, and the ground stated without a negation, or in
     a sentence naming neither Trae nor the docs, or with
     its surface standing outside the window, stands outside
-    this pin its stated boundary.
+    this pin its stated boundary. A third method holds the
+    dated conversion note the decision record carries at
+    the end of decision 13, and states no claim about the
+    note beyond its presence and its load bearing
+    sentences.
     """
 
     STALE = (
@@ -11392,3 +11396,29 @@ class TestTraePosition(unittest.TestCase):
             self.assertEqual(
                 trae_stale_ground_sentences(text), [], rel
             )
+
+    def test_decision_13_carries_the_conversion_note(self):
+        # Round 36 spec Note 1. The reader facing homes
+        # carried the converted position from round 35
+        # while the decision record itself ended the Trae
+        # entry at the round 32 deferral, so a reader who
+        # kept the record open beside the index met the
+        # superseded ground with no dated note recording
+        # the conversion. The note now stands appended to
+        # decision 13 in the shape of its round 31 and
+        # round 32 notes, and this method holds its
+        # presence and its load bearing sentences, so
+        # dropping the note fails here.
+        flat = " ".join(
+            (ROOT / "docs" / "decisions.md").read_text(
+                encoding="utf-8"
+            ).split()
+        )
+        self.assertIn(
+            "Conversion note, recorded on 2026-11-29 in "
+            "round 36", flat,
+        )
+        self.assertIn(
+            "the deferral above stands converted and Build "
+            "18 stands an open build decision", flat,
+        )

@@ -1331,20 +1331,19 @@ def estimate_tokens(text):
     other ASCII mark at 800. On the
     shape families the audit measured, prose, code, CJK, base64,
     hex in both its forms, identifier heavy text, punctuation
-    dense text, short lines, space runs standing alone and repeated character
-    runs, a fresh measurement with the cl100k tokenizer put the
+    dense text and short lines, a fresh measurement with the cl100k tokenizer put the
     real count between 0.49 and 1.35 times this estimate, so
     on those families the estimate never underprices by a
     multiple and never overprices one by more than about
     twice. Nine families stand outside that band as named
     limits, and six of them underprice by a multiple at
-    their worst measured shapes, the unspelled letter
-    family at up to about 5.1 times, the digit group
-    family at up to about 3.2 times, the repeated mark or
-    whitespace family at up to about 3.1 times, the space
-    run word family at up to about 2.6 times, the byte
-    level script family at up to about 2.5 times and the
-    emoji joiner family at up to about 2.22 times. A run
+    their worst measured shapes, the repeated mark or
+    whitespace family at up to 50 times, the unspelled
+    letter family at up to about 5.1 times, the digit
+    group family at up to about 3.6 times, the space run
+    word family at up to about 2.64 times, the byte level
+    script family at up to about 2.5 times and the emoji
+    joiner family at up to about 2.22 times. A run
     of unspelled letters, a keyboard walk or a run of rare
     letters standing alone or beside a digit group, prices
     under the letter or embedded or digit readings while a
@@ -1370,26 +1369,40 @@ def estimate_tokens(text):
     runs far harder or splits them finer, so its real count
     can stand far outside the band in either direction, down
     to about 0.02 times the estimate on a repeated dash and
-    up to about 3.1 times on a repeated tab. Word text whose
+    up to about 3.1 times on a repeated tab. A run that
+    mixes the blank characters stands further out still,
+    space and tab alternating at up to 25 times the
+    estimate, because a tokenizer merges neither kind into
+    the other, and any run carrying a carriage return at
+    up to 50 times, because a carriage return merges with
+    nothing, so every character of such a run pays its own
+    token while the run prices at a fiftieth of a token a
+    character, and no blank run can stand past that
+    figure, since no token carries less than one
+    character. Word text whose
     words stand separated by runs of two or more spaces
     prices the words at the prose rate and the runs near the
     blank rate while a real tokenizer pays about a token a
     word beside its run, so its real count can stand up to
-    about 2.6 times the estimate, the worst measured shapes
+    about 2.64 times the estimate, the worst measured shapes
     standing at the shortest words, single letters separated
     by space runs at that figure and short common words just
-    under it, while a run of spaces standing alone holds
-    inside the band above. A text built from digit groups
+    under it, while a run of spaces standing alone merges
+    harder the longer it stands, reading about one half of
+    the estimate at a few hundred characters and about 0.4
+    times the estimate at a few thousand, inside the
+    repeated mark or whitespace span above. A text built from digit groups
     standing separated by spaces prices each group under
     the digit readings and the spaces near the blank rate
     while a real tokenizer pays about a token for a group
     beside its spaces, so its real count can stand up to
-    about 3.2 times the estimate, the worst measured shape
+    about 3.6 times the estimate, the worst measured shape
     standing at single digits separated by runs of two
-    spaces, with single digits at one space at about 2.2
-    times the estimate and two digit groups at about 1.8
-    times, while a group of three digits holds inside the
-    band above because the tokenizer splits a digit group
+    spaces, with single digits at one space at about 2.4
+    times the estimate and two digit groups at about 1.9
+    times, and a group of three digits at about 1.6 times
+    at two spaces while it holds inside the band above at
+    one space, because the tokenizer splits a digit group
     at three digits just as the digit readings price it.
     A run of one repeated underscore
     character prices at the repeated

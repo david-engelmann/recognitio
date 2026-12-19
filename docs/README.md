@@ -78,7 +78,9 @@ A derivation noted rule is a rule that carries a note naming the skill section o
 
 - [The 1.3.0 release notes and tag checklist](release-1.3.0.md) (held) states
   what the 1.3.0 release carries, names no tag candidate
-  while the tag stays held, and records the checklist the
+  while the tag stays held, restates the final landing
+  head of the Wave 3 close as its historical candidate in
+  the past tense, and records the checklist the
   owner follows to cut the tag at the close of the
   programme.
 
