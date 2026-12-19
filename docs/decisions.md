@@ -391,6 +391,16 @@ UNVERIFIED status, since no source found in round 32 names
 them. The .trae/skills and .agents/skills members stay
 only as carried, unproven paths.
 
+Conversion note, recorded on 2026-11-29 in round 36. The
+programme re-check of 2026-11-16 found TRAE now
+officially supports Agent Skills on the open standard in
+its primary docs, so the deferral above stands
+converted and Build 18 stands an open build decision.
+No Trae brief, gate script, or manifest lands with this
+note. The carried paths above stay unproven until a
+build brief rechecks them on the unified TRAE primary
+docs.
+
 ## 14. Build 5, the plugin reviewer persona as the main thread
 
 Recorded on 2026-10-23 in round 16. The plugin ships an agent

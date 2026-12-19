@@ -1249,9 +1249,12 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
             ):
                 self.assertIn(marker, docstring, str(home))
                 self.assertIn(marker, reference, str(home))
-            for figure in ("5.1", "0.24", "0.02", "3.2", "3.1", "0.23", "2.6"):
+            for figure in ("5.1", "0.24", "0.02", "3.6", "3.1", "0.23", "2.64"):
                 self.assertIn(figure, docstring, str(home))
                 self.assertIn(figure, reference, str(home))
+            for phrase in ("25 times", "50 times"):
+                self.assertIn(phrase, docstring, str(home))
+                self.assertIn(phrase, reference, str(home))
 
     def assert_inside_the_periodic_hex_limit(self, text, real_tokens):
         # The named limit for periodic hex text. The real
@@ -1334,7 +1337,7 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
 
     def assert_inside_the_space_run_word_limit(self, text, real_tokens):
         # The named limit for word text separated by space
-        # runs. The real count may stand up to about 2.6
+        # runs. The real count may stand up to about 2.64
         # times the estimate, and the overprice side keeps
         # the band floor.
         estimate = extract_mod.estimate_tokens(text)
@@ -1343,7 +1346,7 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
             "estimate %d overprices real %d" % (estimate, real_tokens),
         )
         self.assertLessEqual(
-            100 * real_tokens, 260 * estimate,
+            100 * real_tokens, 264 * estimate,
             "estimate %d underprices real %d past the named "
             "limit" % (estimate, real_tokens),
         )
@@ -1360,19 +1363,26 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
         # cl100k tokenizer over the exact strings the probes
         # below build. The same sentence at single spacing
         # and a run of spaces standing alone both price
-        # inside the band.
+        # inside the band. Round 36 restated the figure at
+        # about 2.64 and rebuilt the probes in pure periodic
+        # form, the separator standing after every word
+        # including the last, because the joined form joins
+        # head to tail and its boundary words merge, which
+        # under measured the family worst the same way the
+        # digit group probes under measured theirs.
         probes = (
-            (("  ".join("a b c d e f g h".split())) * 300, 4201),
-            (("  ".join("we do go on it is as at".split())) * 400, 6000),
+            ("a  " * 2000, 4000),
+            (("  ".join("we do go on it is as at".split())
+              + "  ") * 400, 6400),
             (("  ".join(
                 "the quick brown fox jumps over the lazy dog "
                 "and then runs through the dark forest toward "
                 "the river bank".split()
-            )) * 30, 1170),
+            ) + "  ") * 30, 1200),
             (("  ".join(
                 "alpha bravo charlie delta echo foxtrot golf "
                 "hotel india".split()
-            )) * 40, 840),
+            ) + "  ") * 40, 880),
         )
         for text, real_tokens in probes:
             self.assert_inside_the_space_run_word_limit(
@@ -1382,10 +1392,8 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
         # the docstring states for its in band families, so
         # the family could not have stood inside the claim
         # the settlement restates.
-        estimate = extract_mod.estimate_tokens(
-            ("  ".join("a b c d e f g h".split())) * 300
-        )
-        self.assertGreater(100 * 4201, 135 * estimate)
+        estimate = extract_mod.estimate_tokens("a  " * 2000)
+        self.assertGreater(100 * 4000, 135 * estimate)
         self.assert_inside_the_estimator_band(
             (" ".join(
                 "the quick brown fox jumps over the lazy dog "
@@ -1428,13 +1436,13 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
                 "separated by runs of two or more spaces",
                 reference, str(home),
             )
-            self.assertIn("2.6", docstring, str(home))
-            self.assertIn("2.6", reference, str(home))
+            self.assertIn("2.64", docstring, str(home))
+            self.assertIn("2.64", reference, str(home))
 
     def assert_inside_the_digit_group_limit(self, text, real_tokens):
         # The named limit for digit groups standing
         # separated by spaces. The real count may stand up
-        # to about 3.2 times the estimate, and the
+        # to about 3.6 times the estimate, and the
         # overprice side keeps the band floor, because a
         # drift of the digit or blank price in either
         # direction moves the whole family.
@@ -1444,7 +1452,7 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
             "estimate %d overprices real %d" % (estimate, real_tokens),
         )
         self.assertLessEqual(
-            100 * real_tokens, 320 * estimate,
+            100 * real_tokens, 360 * estimate,
             "estimate %d underprices real %d past the named "
             "limit" % (estimate, real_tokens),
         )
@@ -1461,16 +1469,23 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
         # reference print in agreement, at the real counts
         # measured with the cl100k tokenizer over the exact
         # strings the probes below build. A group of three
-        # digits prices inside the band, because the
-        # tokenizer splits a digit group at three just as
-        # the digit readings price it.
+        # digits prices inside the band at one space,
+        # because the tokenizer splits a digit group at
+        # three just as the digit readings price it. Round
+        # 36 restated the figure at about 3.6 and rebuilt
+        # the probes in pure periodic form, the separator
+        # standing after every group including the last,
+        # because the joined form joins head to tail and
+        # boundary digits merge into longer groups, which
+        # under measured the family worst the round 36 red
+        # team falsified at 3.571 in the pure form.
         digits = "1 2 3 4 5 6 7 8".split()
-        pairs = "12 34 56 78 90".split()
         probes = (
-            (("  ".join(digits)) * 300, 6301),
-            (("   ".join(digits)) * 300, 6301),
-            ((" ".join(digits)) * 300, 4201),
-            (("  ".join(pairs)) * 300, 3900),
+            ("1  " * 2000, 5999),
+            (("  ".join(digits) + "  ") * 300, 7199),
+            ("1 " * 2000, 4000),
+            ("42  " * 1500, 4499),
+            ("407  " * 1200, 3599),
         )
         for text, real_tokens in probes:
             self.assert_inside_the_digit_group_limit(
@@ -1480,12 +1495,10 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
         # the docstring states for its in band families, so
         # the family could not have stood inside the claim
         # the settlement restates.
-        estimate = extract_mod.estimate_tokens(
-            ("  ".join(digits)) * 300
-        )
-        self.assertGreater(100 * 6301, 135 * estimate)
+        estimate = extract_mod.estimate_tokens("1  " * 2000)
+        self.assertGreater(100 * 5999, 135 * estimate)
         self.assert_inside_the_estimator_band(
-            ("  ".join("123 456 789".split())) * 300, 2100
+            "407 " * 1500, 3000
         )
         homes = (
             ROOT / ".agents" / "skills" / "recognitio",
@@ -1521,8 +1534,100 @@ class TestRound12EstimatorAndPartialClone(unittest.TestCase):
                 "digit groups standing separated by spaces",
                 reference, str(home),
             )
-            self.assertIn("3.2", docstring, str(home))
-            self.assertIn("3.2", reference, str(home))
+            self.assertIn("3.6", docstring, str(home))
+            self.assertIn("3.6", reference, str(home))
+
+    def assert_inside_the_repeated_whitespace_limit(self, text, real_tokens):
+        # The named limit for a text built from one
+        # repeated mark or whitespace character and for
+        # the runs that mix the blank characters. The real
+        # count may stand down to about 0.02 times the
+        # estimate and up to 50 times it, the ceiling of
+        # the mechanism, because a drift of the blank or
+        # mark price in either direction moves the whole
+        # family.
+        estimate = extract_mod.estimate_tokens(text)
+        self.assertLessEqual(
+            2 * estimate, 100 * real_tokens,
+            "estimate %d overprices real %d past the named "
+            "limit" % (estimate, real_tokens),
+        )
+        self.assertLessEqual(
+            100 * real_tokens, 5000 * estimate,
+            "estimate %d underprices real %d past the named "
+            "limit" % (estimate, real_tokens),
+        )
+
+    def test_repeated_whitespace_stands_on_the_named_limit(self):
+        # Round 36 red team Minor 2. A run of blank
+        # characters past eight prices at the blank rate
+        # while the cl100k tokenizer merges a run of one
+        # kind far harder than it merges alternating
+        # kinds, and a carriage return it does not merge
+        # at all, so a mixed run stands past every bound
+        # the settlement printed before this round and a
+        # run carrying a carriage return stands at the
+        # ceiling of the mechanism, one token a character
+        # against a fiftieth of a token a character
+        # priced. The probes below stand at the real
+        # counts measured with the cl100k tokenizer over
+        # the exact strings they build, and the carriage
+        # return probes stand at the printed ceiling
+        # itself, so the bound is attained and not
+        # approached.
+        probes = (
+            ("\t" * 2000, 125),
+            (" " * 2000, 16),
+            ("\t " * 500, 500),
+            ("\r " * 500, 1000),
+            ("\r" * 2000, 2000),
+        )
+        for text, real_tokens in probes:
+            self.assert_inside_the_repeated_whitespace_limit(
+                text, real_tokens
+            )
+        # The downward end of the family stands at the
+        # repeated dash, measured at 66 real tokens
+        # against an estimate of 3360, a floor of about
+        # 0.02 the printed figure rounds.
+        estimate = extract_mod.estimate_tokens("-" * 4200)
+        self.assertEqual(estimate, 3360)
+        self.assertLessEqual(19 * estimate, 1000 * 66)
+        self.assertLessEqual(100 * 66, 5000 * estimate)
+        homes = (
+            ROOT / ".agents" / "skills" / "recognitio",
+            ROOT / "agent-plugins-package" / "skills"
+            / "recognitio",
+            ROOT / ".cursor-plugin" / "skills" / "recognitio",
+            ROOT / ".comate" / "skills" / "recognitio",
+        )
+        for home in homes:
+            tree = ast.parse(
+                (home / "scripts" / "extract.py").read_text(
+                    encoding="utf-8"
+                )
+            )
+            function = next(
+                node for node in ast.walk(tree)
+                if isinstance(node, ast.FunctionDef)
+                and node.name == "estimate_tokens"
+            )
+            docstring = " ".join(
+                ast.get_docstring(function).split()
+            )
+            reference = " ".join(
+                (
+                    home / "references" / "budget-system.md"
+                ).read_text(encoding="utf-8").split()
+            )
+            self.assertIn(
+                "carriage return", docstring, str(home)
+            )
+            self.assertIn(
+                "carriage return", reference, str(home)
+            )
+            self.assertIn("50 times", docstring, str(home))
+            self.assertIn("50 times", reference, str(home))
 
     def assert_inside_the_byte_fallback_limit(self, text, real_tokens):
         # The named limit for byte level script prose. The

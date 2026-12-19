@@ -471,7 +471,9 @@ class TestRound7CopyClaims(unittest.TestCase):
         index = self.normalized("docs/README.md")
         self.assertIn(
             "states what the 1.3.0 release carries, names no "
-            "tag candidate while the tag stays held, and "
+            "tag candidate while the tag stays held, restates "
+            "the final landing head of the Wave 3 close as "
+            "its historical candidate in the past tense, and "
             "records the checklist the owner follows to cut "
             "the tag at the close of the programme.",
             index,
