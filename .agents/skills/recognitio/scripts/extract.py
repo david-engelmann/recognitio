@@ -1230,6 +1230,32 @@ def rev_parse(repo, ref):
     return run_git(repo, ["rev-parse", "--verify", ref + "^{commit}"]).stdout.strip()
 
 
+def rev_parse_input(repo, ref):
+    """Resolve one revision the caller named as an input.
+
+    A revision that does not resolve meets the runner raw form
+    with git words inside it and no sentence of this tool, so
+    the failure stands reworded here at the input door in the
+    shape the partial clone rewording speaks, the tool sentence
+    first naming the revision, the ground, and the remedy, with
+    the git failure standing in full below it. Revisions the
+    tool resolves for its own bookkeeping keep the plain
+    reading, because a failure there is an internal fault and
+    not a name the caller gave.
+    """
+    try:
+        return rev_parse(repo, ref)
+    except GitError as exc:
+        raise GitError(
+            "the revision %s does not resolve to a commit in "
+            "this repository, so no packet can be built from "
+            "it. Check the spelling, and if the revision lives "
+            "in another clone fetch it into this one first, "
+            "then run again. The git failure underneath stands "
+            "in full below. %s" % (ref, exc)
+        ) from exc
+
+
 def merge_base(repo, left, right):
     result = run_git(
         repo, ["merge-base", left, right], check=False
@@ -1801,6 +1827,88 @@ def render_notes(notes):
     return lines
 
 
+GIT_VERSION_FLOOR = (2, 41, 0)
+
+
+def git_version(repo):
+    """The version of the git this run would spend, or None.
+
+    The reading is the version print of the git on the path,
+    taken in its bare form with the check off, because the
+    version is a property of the executable and not of any
+    repository, and the bare form is the one every git
+    answers. The reading takes its number from the version
+    line of the print, the line that opens with the words
+    git version, and from no other line, because a print
+    can carry other numbers on other lines and only the
+    version line names the version of the executable. It
+    returns the version as a tuple of numbers beside the
+    spelling the version line carried, so a refusal can
+    name the version in the words git itself used. A git
+    that answers with a failing exit, or whose print
+    carries no version line, or whose version line carries
+    no dotted version in the shape every git release
+    prints, returns None, and the refusal at the input door
+    prices that shape itself rather than letting it surface
+    one step later as another program's words. A machine with no git
+    on its path at all keeps the runner own could not run
+    refusal, which already names that cause in the tool voice.
+    """
+    proc = run_argv(["git", "--version"], None, False, "git --version")
+    if proc.returncode != 0:
+        return None
+    for line in proc.stdout.splitlines():
+        if not line.startswith("git version"):
+            continue
+        match = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", line)
+        if match is None:
+            return None
+        version = tuple(
+            int(part) if part is not None else 0
+            for part in match.groups()
+        )
+        return version, match.group(0)
+    return None
+
+
+def refuse_old_git(repo):
+    """Refuse a git older than the floor the readings rest on.
+
+    Every diff reading the packet is built from passes the
+    global option --attr-source, which arrived in git 2.41,
+    so a git older than that floor dies at the first diff
+    reading with its own unknown option text and no word of
+    this tool naming the cause. The refusal stands at the
+    input door, before any reading runs, and names the
+    version found, the floor, and the remedy. A git whose
+    version cannot be read at all stands refused on the
+    ground stated for that shape, because a run that cannot
+    prove its git carries the option would hand the user the
+    same raw failure one step later, and this tool refuses
+    what it cannot ground.
+    """
+    reading = git_version(repo)
+    if reading is None:
+        raise GitError(
+            "the version of the git on this machine could not "
+            "be read, and the extractor needs git 2.41 or "
+            "newer, because its diff readings read attributes "
+            "from the head tree through an option that arrived "
+            "in git 2.41. Check that git --version answers "
+            "with its version, then run again"
+        )
+    version, spelling = reading
+    if version < GIT_VERSION_FLOOR:
+        raise GitError(
+            "the git on this machine is version %s, and the "
+            "extractor needs git 2.41 or newer, because its "
+            "diff readings read attributes from the head tree "
+            "through an option that arrived in git 2.41. "
+            "Upgrade git to 2.41 or newer, then run again"
+            % spelling
+        )
+
+
 def refuse_shallow(repo):
     if is_shallow(repo):
         raise GitError(
@@ -2013,8 +2121,8 @@ def resolve_range(repo, args, since_sha):
         raise GitError("range must look like A..B or A...B, got %r" % spec)
     if not left or not right:
         raise GitError("range must name both ends, got %r" % spec)
-    base = rev_parse(repo, left)
-    head = rev_parse(repo, right)
+    base = rev_parse_input(repo, left)
+    head = rev_parse_input(repo, right)
     return {
         "mode": "range",
         "label": "range %s" % spec,
@@ -2027,7 +2135,7 @@ def resolve_range(repo, args, since_sha):
 
 
 def resolve_commit(repo, args, since_sha):
-    head = rev_parse(repo, args.commit)
+    head = rev_parse_input(repo, args.commit)
     parent = run_git(repo, ["rev-parse", "--verify", head + "^"], check=False)
     if parent.returncode == 0:
         base = parent.stdout.strip()
@@ -2056,10 +2164,11 @@ def resolve_commit(repo, args, since_sha):
 
 def resolve_inputs(repo, args):
     """Return a dict with mode, refs, merge base, label, since and pr."""
+    refuse_old_git(repo)
     refuse_shallow(repo)
     refuse_grafts(repo)
     refuse_info_attributes(repo)
-    since_sha = rev_parse(repo, args.since) if args.since else None
+    since_sha = rev_parse_input(repo, args.since) if args.since else None
     if args.pr is not None:
         return resolve_pr(repo, args, since_sha)
     if args.range:

@@ -105,7 +105,15 @@ page stands deliberately unbound, the call sites fact in
 the second tier, because it is a prose paraphrase of the
 packet outcome rather than a figure or a quoted line, and
 the packet lines under it stand read by the packet checker
-already.
+already. The page also renders the requirement sentence of
+the README install heads up in its own install section,
+and that sentence carries the git floor the extractor
+enforces at its input door, so this module reads the page
+itself beside its data file and holds the floor words of
+the rendering against the sentence the README carries. A
+floor figure or a floor wording on the page that differs
+from that sentence refuses here as a falsified figure in
+the data file does.
 """
 
 import json
@@ -115,6 +123,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT / "showcase" / "app" / "data" / "packet.ts"
+PAGE_PATH = ROOT / "showcase" / "app" / "page.tsx"
+README_PATH = ROOT / "README.md"
 PACKET_DIR = ROOT / "examples" / "example-packet-991ac6a"
 TIER_IDS = ("T0", "T1", "T2", "T3")
 
@@ -2377,6 +2387,52 @@ class TestShowcasePacket(unittest.TestCase):
                        body),
             "the wide hunk excerpt",
         )
+
+
+class TestShowcaseRequirementSentence(unittest.TestCase):
+    """The requirement sentence the page renders, held to the README.
+
+    The install section of the page renders the requirement
+    sentence of the README install heads up, git floor and
+    all, and no reading held the rendering against the
+    sentence, so a floor planted on the page alone passed
+    every gate. This class is that reading. It takes the
+    requirement clause from the README itself, in the
+    flattened form the gate scripts pin reads prose in, and
+    it requires the page to carry that clause whole in its
+    own flattened rendering and to state no other git floor
+    beside it.
+    """
+
+    CLAUSE = (
+        r"Every route needs Python \d+\.\d+ or newer and "
+        r"git (\d+\.\d+) or newer"
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        cls.readme_flat = " ".join(
+            README_PATH.read_text(encoding="utf-8").split()
+        )
+        cls.page_flat = " ".join(
+            PAGE_PATH.read_text(encoding="utf-8").split()
+        )
+        match = re.search(cls.CLAUSE, cls.readme_flat)
+        if match is None:
+            raise AssertionError(
+                "no requirement clause in the README"
+            )
+        cls.clause = match.group(0)
+        cls.floor = match.group(1)
+
+    def test_the_page_renders_the_requirement_clause_whole(self):
+        self.assertIn(self.clause, self.page_flat)
+
+    def test_the_page_states_no_other_git_floor(self):
+        floors = re.findall(
+            r"git (\d+\.\d+) or newer", self.page_flat
+        )
+        self.assertEqual(floors, [self.floor])
 
 
 if __name__ == "__main__":

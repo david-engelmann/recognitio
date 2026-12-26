@@ -1526,6 +1526,241 @@ class TestShallowAndRootCommits(unittest.TestCase):
             self.assertIsNone(manifest["base"])
 
 
+class TestGitVersionFloor(unittest.TestCase):
+    """The git version floor the attr source readings rest on.
+
+    A git older than 2.41 stops a run at its first diff
+    reading with its own unknown option text, so the
+    extractor reads the version at the input door and refuses
+    in its own voice before any reading runs. The shim shape
+    is the one the blame and ls-tree shims keep, a stand in
+    that answers the version call from a script and passes
+    every other call through to the real git. A print can
+    carry numbers on lines ahead of its version line, and
+    the reading takes its number from the version line
+    alone, so the banner shapes stand driven beside the
+    plain ones.
+    """
+
+    def build_repo(self, tmp):
+        return make_repo(tmp, [
+            {"a.py": "x = 1\n"},
+            {"a.py": "x = 2\n"},
+        ])
+
+    def test_an_old_git_is_refused_at_the_input_door(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            env = install_version_shim(tmp, "2.39.5", True)
+            out = Path(tmp) / "out"
+            result = run_extract_cli(
+                repo, out, "--range", "HEAD~1..HEAD", env=env
+            )
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn(
+                "the git on this machine is version 2.39.5",
+                result.stderr,
+            )
+            self.assertIn("git 2.41 or newer", result.stderr)
+            self.assertIn(
+                "Upgrade git to 2.41 or newer, then run again",
+                result.stderr,
+            )
+            # The refusal stands before the first diff reading,
+            # so the unknown option text of the old git itself
+            # never reaches the user.
+            self.assertNotIn("unknown option", result.stderr)
+            self.assertFalse((out / "packet.md").exists())
+            manifest = read_manifest(out)
+            self.assertFalse(manifest["verified"])
+            self.assertIn("2.41", manifest["error"])
+
+    def test_a_git_at_the_floor_proceeds(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            env = install_version_shim(tmp, "2.41.0", False)
+            out = Path(tmp) / "out"
+            result = run_extract_cli(
+                repo, out, "--range", "HEAD~1..HEAD", env=env
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(read_manifest(out)["verified"])
+
+    def test_a_git_past_the_floor_proceeds(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            env = install_version_shim(tmp, "2.47.1", False)
+            out = Path(tmp) / "out"
+            result = run_extract_cli(
+                repo, out, "--range", "HEAD~1..HEAD", env=env
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(read_manifest(out)["verified"])
+
+    def test_a_git_whose_version_print_names_no_version_is_refused(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            env = install_version_shim(
+                tmp, "in an unlooked for shape", False
+            )
+            out = Path(tmp) / "out"
+            result = run_extract_cli(
+                repo, out, "--range", "HEAD~1..HEAD", env=env
+            )
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn(
+                "the version of the git on this machine could "
+                "not be read",
+                result.stderr,
+            )
+            self.assertIn("git 2.41 or newer", result.stderr)
+            self.assertFalse((out / "packet.md").exists())
+            self.assertFalse(read_manifest(out)["verified"])
+
+    def test_a_git_whose_version_call_fails_is_refused(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            env = install_version_shim(tmp, "FAILING", False)
+            out = Path(tmp) / "out"
+            result = run_extract_cli(
+                repo, out, "--range", "HEAD~1..HEAD", env=env
+            )
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn(
+                "the version of the git on this machine could "
+                "not be read",
+                result.stderr,
+            )
+            self.assertIn("git 2.41 or newer", result.stderr)
+            self.assertFalse((out / "packet.md").exists())
+            self.assertFalse(read_manifest(out)["verified"])
+
+    def test_a_banner_with_a_lower_number_does_not_refuse_a_new_git(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            env = install_version_shim(
+                tmp, "2.47.1", False, banner="acme wrapper 1.2.3"
+            )
+            out = Path(tmp) / "out"
+            result = run_extract_cli(
+                repo, out, "--range", "HEAD~1..HEAD", env=env
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(read_manifest(out)["verified"])
+
+    def test_a_banner_with_a_higher_number_does_not_pass_an_old_git(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            env = install_version_shim(
+                tmp, "2.39.5", True, banner="acme wrapper 9.9.9"
+            )
+            out = Path(tmp) / "out"
+            result = run_extract_cli(
+                repo, out, "--range", "HEAD~1..HEAD", env=env
+            )
+            self.assertEqual(result.returncode, 2, result.stderr)
+            # The refusal names the number of the version line,
+            # never the number of the banner ahead of it, and it
+            # stands before the first diff reading, so the
+            # unknown option text never reaches the run output.
+            self.assertIn(
+                "the git on this machine is version 2.39.5",
+                result.stderr,
+            )
+            self.assertNotIn("9.9.9", result.stderr)
+            self.assertNotIn("unknown option", result.stderr)
+            self.assertFalse((out / "packet.md").exists())
+            manifest = read_manifest(out)
+            self.assertFalse(manifest["verified"])
+            self.assertIn("2.41", manifest["error"])
+
+    def test_a_version_line_with_no_number_is_refused_despite_a_banner(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            env = install_version_shim(
+                tmp, "in an unlooked for shape", False,
+                banner="acme wrapper 9.9.9",
+            )
+            out = Path(tmp) / "out"
+            result = run_extract_cli(
+                repo, out, "--range", "HEAD~1..HEAD", env=env
+            )
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn(
+                "the version of the git on this machine could "
+                "not be read",
+                result.stderr,
+            )
+            self.assertIn("git 2.41 or newer", result.stderr)
+            self.assertFalse((out / "packet.md").exists())
+            self.assertFalse(read_manifest(out)["verified"])
+
+
+class TestMissingRevisionRefusal(unittest.TestCase):
+    """A named revision that does not resolve speaks in the tool voice.
+
+    The rev parse verify failure once reached the user as the
+    runner raw form with git words inside it and no sentence
+    of the tool. The input door rewords that one shape, the
+    tool sentence first and the git failure standing in full
+    below it, in the shape the partial clone rewording speaks.
+    """
+
+    def build_repo(self, tmp):
+        return make_repo(tmp, [
+            {"a.py": "x = 1\n"},
+            {"a.py": "x = 2\n"},
+        ])
+
+    def assert_tool_voice_refusal(self, result, out, ref):
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn(
+            "the revision %s does not resolve to a commit in "
+            "this repository" % ref,
+            result.stderr,
+        )
+        self.assertIn("then run again", result.stderr)
+        self.assertIn(
+            "The git failure underneath stands in full below.",
+            result.stderr,
+        )
+        # The git failure itself still stands below the tool
+        # sentence, so no evidence of the cause is lost.
+        self.assertIn("Needed a single revision", result.stderr)
+        self.assertFalse((out / "packet.md").exists())
+        manifest = read_manifest(out)
+        self.assertFalse(manifest["verified"])
+        self.assertIn(
+            "does not resolve to a commit", manifest["error"]
+        )
+
+    def test_a_range_end_that_does_not_resolve(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            out = Path(tmp) / "out"
+            result = run_extract_cli(
+                repo, out, "--range", "HEAD~1..nosuchref"
+            )
+            self.assert_tool_voice_refusal(result, out, "nosuchref")
+
+    def test_a_commit_that_does_not_resolve(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            out = Path(tmp) / "out"
+            result = run_extract_cli(repo, out, "--commit", "nosuchref")
+            self.assert_tool_voice_refusal(result, out, "nosuchref")
+
+    def test_a_since_that_does_not_resolve(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = self.build_repo(tmp)
+            out = Path(tmp) / "out"
+            result = run_extract_cli(
+                repo, out,
+                "--range", "HEAD~1..HEAD", "--since", "nope123",
+            )
+            self.assert_tool_voice_refusal(result, out, "nope123")
+
+
 FAKE_GH_VIEW = '''#!/usr/bin/env python3
 import json
 import sys
@@ -6618,6 +6853,64 @@ def install_lstree_shim(tmp, fail_at):
         "done\n"
         "exec \"%s\" \"$@\"\n"
     ) % (counter, counter, fail_at, real_git)
+    shim = bindir / "git"
+    shim.write_text(script)
+    shim.chmod(0o755)
+    env = dict(os.environ)
+    env["PATH"] = str(bindir) + os.pathsep + env["PATH"]
+    return env
+
+
+def install_version_shim(tmp, answer, refuse_attr, banner=None):
+    """A git stand in that answers the version call with a script.
+
+    The version call, which the extractor makes in its bare
+    form, prints the answer this helper is given, or fails
+    outright when the answer stands as the word FAILING. A
+    banner line stands printed ahead of the version line
+    when banner stands given, carrying the words and the
+    number the caller names, in the shape of a wrapper that
+    speaks before the git it wraps. An
+    invocation carrying the attr source option refuses with
+    the unknown option shape of an old git when refuse_attr
+    stands set, which is the behaviour of the git the answer
+    names when that git stands below the floor. Every other
+    invocation passes through to the real git untouched.
+    """
+    bindir = Path(tmp) / "version-shimbin"
+    bindir.mkdir(exist_ok=True)
+    real_git = shutil.which("git")
+    if answer == "FAILING":
+        version_body = "    exit 1\n"
+    elif banner is not None:
+        version_body = (
+            "    echo \"%s\"\n"
+            "    echo \"git version %s\"\n"
+            "    exit 0\n"
+        ) % (banner, answer)
+    else:
+        version_body = "    echo \"git version %s\"\n    exit 0\n" % answer
+    if refuse_attr:
+        attr_body = (
+            "  case \"$a\" in\n"
+            "    --attr-source*)\n"
+            "      echo \"unknown option: $a\" >&2\n"
+            "      exit 129\n"
+            "      ;;\n"
+            "  esac\n"
+        )
+    else:
+        attr_body = ""
+    script = (
+        "#!/bin/sh\n"
+        "for a in \"$@\"; do\n"
+        "  if [ \"$a\" = \"--version\" ]; then\n"
+        "%s"
+        "  fi\n"
+        "%s"
+        "done\n"
+        "exec \"%s\" \"$@\"\n"
+    ) % (version_body, attr_body, real_git)
     shim = bindir / "git"
     shim.write_text(script)
     shim.chmod(0o755)

@@ -183,8 +183,8 @@ export default function Page() {
           <h2>Take one route</h2>
           <p className="section-lede">
             Installing through two routes installs the skill twice, so take
-            one. Every route needs Python 3.10 or newer and git, and pull
-            request mode also needs the GitHub CLI. Pin the install to a
+            one. Every route needs Python 3.10 or newer and git 2.41 or newer,
+            and pull request mode also needs the GitHub CLI. Pin the install to a
             commit SHA before you rely on it, because a skill ships executable
             code and an unpinned route can move under you.
           </p>
