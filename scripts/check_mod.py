@@ -8,7 +8,10 @@ structural family. A module standing outside that family is
 refused with the family problem for the construct it carries,
 and the readings below judge the contract only inside the
 family, so no reading in this file claims to certify an
-arbitrary module.
+arbitrary module. The module is read as UTF-8 text, and a
+module file whose bytes are not valid UTF-8 is refused as
+one that cannot be read, in the same voice as a module
+path that is not a regular file.
 The hooks/hooks.json module list must name exactly the shipped
 hooks module. The module must register its agent.spawn hook with
 a string literal event name, must carry a .catch handler that
@@ -7373,6 +7376,21 @@ def family_problems(code):
                                     "handler name %s under "
                                     "const or let inside a "
                                     "block" % name))
+            elif text == "function":
+                following = tokens[i + 1] \
+                    if i + 1 < len(tokens) else None
+                if following is not None and \
+                        following[1] == "*":
+                    following = tokens[i + 2] \
+                        if i + 2 < len(tokens) else None
+                if following is not None and \
+                        following[0] == "word" and \
+                        following[1] in names and \
+                        _family_nested(frames):
+                    add(_family_problem(
+                        "a declaration of the handler name %s "
+                        "as a function inside a block"
+                        % following[1]))
             elif text == "delete":
                 if not _family_member_name(tokens, i, frames):
                     add(_family_problem("a delete operator"))
@@ -7667,7 +7685,13 @@ def module_problems(path):
             "the hooks module at %s cannot be read, "
             "it is not a regular file" % path
         ]
-    source = path.read_text(encoding="utf-8")
+    try:
+        source = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return [
+            "the hooks module at %s cannot be read, "
+            "its bytes are not valid UTF-8 text" % path
+        ]
     stripped = strip_comments(source)
     decoded = decode_identifier_escapes(stripped)
     problems.extend(family_problems(decoded))

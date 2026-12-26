@@ -510,6 +510,19 @@ Skill tightness holds. The mod, its tests, and the brief
 live outside the canonical skill text, and the
 description protocol is untouched.
 
+Narrowing note, recorded on 2026-12-26 in round 38. The
+contract the repo gate at `scripts/check_mod.py` pins
+stands narrowed by the Option B settlement of
+2026-11-01, under which the gate certifies the shipped
+module and its enumerated structural family and refuses
+anything outside it fail closed. The narrowed contract
+stands specified in the structural family section of
+the brief at `docs/mod-build7.md` and in the docstring
+at the head of `scripts/check_mod.py`. The contract
+sentence above stands as recorded in round 18, and
+this note records the settlement that sentence does
+not name.
+
 ## 17. Build 8, the Agent Plugins 1.0.0 portable package
 
 Recorded on 2026-10-23 in round 19. The package at

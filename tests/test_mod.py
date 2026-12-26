@@ -1141,6 +1141,32 @@ class ModContractTestCase(unittest.TestCase):
             any("no .catch handler" in p for p in problems), problems
         )
 
+    def test_a_module_with_non_utf8_bytes_draws_the_cannot_be_read_refusal(self):
+        # Round 38 red team Minor 1. Two bytes that are
+        # not valid UTF-8 planted in a comment line of
+        # the module, the shape a bad encoding save
+        # leaves behind, made the problems reading raise
+        # the decode error, so the gate died with a
+        # traceback and no problem named where every
+        # other broken module shape draws a named refusal
+        # in the gate voice.
+        raw = MODULE.read_bytes()
+        broken = raw.replace(
+            b"// Build 7, the Claude Code mod",
+            b"// Build 7, the Claude Code mod \xff\xfe",
+            1,
+        )
+        self.assertNotEqual(broken, raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            module = Path(tmp) / "register.js"
+            module.write_bytes(broken)
+            problems = self.mod.module_problems(module)
+        self.assertTrue(
+            any("cannot be read" in p
+                and "not valid UTF-8" in p for p in problems),
+            problems,
+        )
+
     def test_a_model_call_in_the_hook_fails_the_pin(self):
         text = MODULE.read_text(encoding="utf-8")
         broken = text.replace(
@@ -7059,6 +7085,57 @@ class ModContractTestCase(unittest.TestCase):
         self.assertTrue(
             any("handler name catchSpawnFailure" in p
                 and "structural family" in p for p in problems),
+            problems,
+        )
+
+    def test_a_block_wrapped_gating_handler_declaration_is_refused(self):
+        # Round 38 red team Major 1. The shipped gating
+        # handler declaration wrapped in one bare pair of
+        # braces at the top level of the module binds
+        # nothing where the registration call stands, so
+        # the register call throws and no hook registers,
+        # while the census read the block declaration as
+        # the binding at the call outside the block, the
+        # lane 8 Major 4 mechanism in the declaration
+        # form the const and let reading does not cover.
+        text = MODULE.read_text(encoding="utf-8")
+        gate = text[
+            text.index("async function gateSpawn"):
+            text.index("function catchSpawnFailure")]
+        variant = text.replace(gate, "{\n" + gate + "}\n", 1)
+        self.assertNotEqual(variant, text)
+        problems = self.problems_for(variant)
+        self.assertTrue(
+            any("handler name gateSpawn" in p
+                and "as a function inside a block" in p
+                and "structural family" in p
+                for p in problems),
+            problems,
+        )
+
+    def test_a_block_wrapped_catch_handler_declaration_is_refused(self):
+        # Round 38 red team Major 1, the catch handler in
+        # the same form. Its declaration wrapped in one
+        # bare pair of braces at the top level of the
+        # module binds nothing where the catch call
+        # stands, so the registration throws before any
+        # hook registers and every spawn proceeds ungated.
+        shipped_catch = (
+            "function catchSpawnFailure($, e, next) {\n"
+            "  return {\n"
+            "    deny: \"recognitio: the packet gate hook failed, "
+            "so this review spawn is denied rather than let through\",\n"
+            "  };\n"
+            "}"
+        )
+        variant = self.catch_variant(
+            catch_fn="{\n" + shipped_catch + "\n}")
+        problems = self.problems_for(variant)
+        self.assertTrue(
+            any("handler name catchSpawnFailure" in p
+                and "as a function inside a block" in p
+                and "structural family" in p
+                for p in problems),
             problems,
         )
 
