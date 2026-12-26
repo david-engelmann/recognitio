@@ -3473,7 +3473,7 @@ class TestReadmeRound9(unittest.TestCase):
     def test_the_install_heads_up_states_requirements_and_effects(self):
         for fragment in (
             "Before any route, know what installing means.",
-            "Every route needs Python 3.10 or newer and git, "
+            "Every route needs Python 3.10 or newer and git 2.41 or newer, "
             "pull request mode also needs the GitHub CLI, and "
             "there are no third party dependencies.",
             "Its output style applies to every response in the "

@@ -105,7 +105,7 @@ PACK_PINS = {
         "held 274 files",
         "at 288 files against a cap of 512 files",
         "demo recording at 24,222,065 bytes",
-        "tests/test_gate_scripts.py at 464,553 bytes",
+        "tests/test_gate_scripts.py at 464,567 bytes",
         "scan over all 288 files in the tree",
     ),
     PORTABLE_PACK: (
