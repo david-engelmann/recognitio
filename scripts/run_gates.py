@@ -256,6 +256,39 @@ rather than from artefacts like the ones this runner
 writes, and that family stands as a named gap for a later
 round to close with a subprocess smoke per gate script.
 
+A further remainder stands named here rather than
+closed. Two helper families stand copied across the
+gate scripts with no test naming either helper. The
+clause helper _claim_clause_negated stands in seven
+copies, one in each of the gates that judge claims,
+and its behaviour stands covered indirectly by the
+suites of the gates that carry it, a widening of one
+copy standing caught by the suite of its own gate in
+the Round 39 audit. The source loading helper
+load_source_module stands in six copies, and its
+compile from source property stands covered by
+the shadow drives of TestSourceLoadsIgnoreShadows
+in the gate scripts suite, one drive standing
+over each copy, every gate that carries a copy
+defining the helper once and calling it once
+inside the very entry point those drives
+exercise against a compiled shadow planted
+beside the load target. The Round 39 red team
+plant 3b drifted the packet checker copy to the
+import system loader, and the drive over that
+copy caught the drift by execution, the weakened
+shadow its constant running where the pristine
+source its constant stood, and the same
+construction stands built against the other
+five copies. The remainder for this family
+narrows to a copy that joins the family in a
+gate carrying no shadow drive of its own, which
+stands outside the drives until its gate gains
+one. Neither family stands pinned, and the pair
+stand named here so their coverage rests stated on
+the face of the runner that keys the gate rather
+than left for a reader to infer from the copies.
+
 A second remainder stood named beside it in earlier
 rounds, that the vacuity guard mirror of the discover set
 reads the top level of the tests folder alone. Round 24
@@ -290,7 +323,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-PINNED_TEST_FLOOR = 3389
+PINNED_TEST_FLOOR = 3396
 
 RAN_RE = re.compile(r"^Ran (\d+) tests", re.M)
 
