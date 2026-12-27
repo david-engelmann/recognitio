@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import marshal
+import math
 import os
 import re
 import shutil
@@ -111,6 +112,7 @@ class RetryingTemporaryDirectory(tempfile.TemporaryDirectory):
 
 
 EM_DASH = "\u2014"
+EN_DASH = "\u2013"
 
 
 class TestCheckCopy(unittest.TestCase):
@@ -674,6 +676,46 @@ class TestCheckCopy(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn(
                 "description field has an em dash", self.last_stderr
+            )
+
+    def test_en_dash_in_authored_prose_is_caught(self):
+        # Round 39 red team Minor 1. The prose scan reads
+        # the en dash, and this plant feeds one through it.
+        # The mark blocks agreement class further down this
+        # module could not notice the mark leaving both of
+        # its blocks at once, so the catch stands here on
+        # the scan itself. Reverting the prose scan its en
+        # dash check leaves this plant unjudged and the
+        # test fails.
+        with RetryingTemporaryDirectory() as tmp:
+            path = self.write_tmp(
+                tmp, "notes.md",
+                "The review covers the first %s third files "
+                "in one pass.\n" % EN_DASH,
+            )
+            self.assertEqual(self.run_main_on([path]), 1)
+            self.assertIn("has an en dash", self.last_stderr)
+            self.assertIn("notes.md", self.last_stderr)
+
+    def test_en_dash_in_a_manifest_description_is_caught(self):
+        # Round 39 red team Minor 1, the manifest arm. The
+        # manifest scan reads the en dash in a description
+        # value, and this plant feeds one through it.
+        # Reverting the manifest scan its en dash check
+        # leaves this plant unjudged and the test fails.
+        with RetryingTemporaryDirectory() as tmp:
+            path = self.write_tmp(
+                tmp, "plugin.json",
+                '{"name": "x", "description": "Does a thing %s '
+                'in plain words."}\n' % EN_DASH,
+            )
+            code = self.run_main_on(
+                [], manifest_files=[path]
+            )
+            self.assertEqual(code, 1)
+            self.assertIn(
+                "description field has an en dash",
+                self.last_stderr,
             )
 
     def test_em_dash_in_cursor_plugin_readme_is_caught(self):
@@ -10219,9 +10261,11 @@ class TestStrictJsonReaderFamily(unittest.TestCase):
     loose constants as floats. The family now stands at
     six copies answering identically, and the two
     restated docstrings name the set they are true of.
-    The twelve copies outside the family stand as the
-    standing remainder the round record names, neither
-    repaired in silence nor dropped from the count.
+    The thirteen named copies outside the family,
+    fourteen behavioural copies counting the showcase
+    variant, stand as the standing remainder the round
+    record names, neither repaired in silence nor
+    dropped from the count.
     """
 
     READERS = (
@@ -10263,6 +10307,155 @@ class TestStrictJsonReaderFamily(unittest.TestCase):
                 {"a": [1, True, None, "x"]},
                 name,
             )
+
+    def test_every_copy_refuses_a_trailing_comma(self):
+        for name in self.READERS:
+            mod = load_script(name)
+            for text in ('{"a": 1,}', "[1, 2,]"):
+                with self.assertRaises(
+                    ValueError, msg=(name, text)
+                ):
+                    mod.strict_json_loads(text)
+
+
+class TestStrictJsonReaderFamilyOutsideCopies(unittest.TestCase):
+    """Round 39 spec Note 1 and red team Minor 2. The outside copies, bound.
+
+    The pinned family above binds six copies. Thirteen
+    named copies stand outside it, one in the packet gate
+    of the Antigravity plugin and twelve in further gate
+    scripts, and the showcase suite carries a fourteenth
+    behavioural copy spelled strict_loads. No test stood
+    over any of them. The spec audit its drift plant A
+    weakened the brand copy to a plain load reading a
+    repeated key in silence, and the brand suite and the
+    gate scripts brand classes passed whole over the
+    planted tree. The red team plants 3a and 3a2 then
+    showed the trailing comma shape standing uncovered
+    on both sides of the pin, a drifted copy inside the
+    pinned six reading a document its family refuses
+    while its three pinned behaviours stood unchanged,
+    and a drifted copy outside the pin doing the same
+    under a gate step that exited clean.
+
+    This class binds the fourteen outside copies to the
+    settlement each one stands on today, read firsthand
+    from the sources before this class was written.
+    Every copy refuses a repeated key, every copy
+    refuses a trailing comma, every copy reads a clean
+    document whole, and every copy reads the loose
+    constants as floats, which is where the outside
+    copies stand apart from the pinned six, whose
+    readers refuse the loose constants outright. A copy
+    drifting on any of these drives fails here naming
+    its home, and a copy joining or leaving the family
+    in silence fails the count the first drive holds.
+    """
+
+    SUBJECTS = (
+        (".antigravity/scripts/packet_gate.py", "strict_json_loads"),
+        ("scripts/check_antigravity.py", "strict_json_loads"),
+        ("scripts/check_brand.py", "strict_json_loads"),
+        ("scripts/check_codex_plugin.py", "strict_json_loads"),
+        ("scripts/check_cursor.py", "strict_json_loads"),
+        ("scripts/check_discovery.py", "strict_json_loads"),
+        ("scripts/check_evals.py", "strict_json_loads"),
+        ("scripts/check_fanout.py", "strict_json_loads"),
+        ("scripts/check_headless.py", "strict_json_loads"),
+        ("scripts/check_mod.py", "strict_json_loads"),
+        ("scripts/check_persona.py", "strict_json_loads"),
+        ("scripts/check_qwen.py", "strict_json_loads"),
+        ("scripts/check_version.py", "strict_json_loads"),
+        ("tests/test_showcase_packet.py", "strict_loads"),
+    )
+
+    def reader(self, path, name):
+        module = load_script_at(
+            ROOT / path, "outside_reader_" + Path(path).stem
+        )
+        return getattr(module, name)
+
+    def test_every_outside_copy_refuses_a_repeated_key(self):
+        self.assertEqual(len(self.SUBJECTS), 14)
+        found = set()
+        homes = sorted((ROOT / "scripts").glob("*.py"))
+        homes.append(
+            ROOT / ".antigravity" / "scripts" / "packet_gate.py"
+        )
+        for home in homes:
+            tree = ast.parse(home.read_text(encoding="utf-8"))
+            for node in tree.body:
+                if (
+                    isinstance(node, ast.FunctionDef)
+                    and node.name == "strict_json_loads"
+                ):
+                    found.add(
+                        (
+                            home.relative_to(ROOT).as_posix(),
+                            "strict_json_loads",
+                        )
+                    )
+        showcase = ast.parse(
+            (ROOT / "tests" / "test_showcase_packet.py").read_text(
+                encoding="utf-8"
+            )
+        )
+        for node in showcase.body:
+            if (
+                isinstance(node, ast.FunctionDef)
+                and node.name == "strict_loads"
+            ):
+                found.add(
+                    ("tests/test_showcase_packet.py", "strict_loads")
+                )
+        expected = {
+            ("scripts/%s.py" % name, "strict_json_loads")
+            for name in TestStrictJsonReaderFamily.READERS
+        }
+        expected.update(self.SUBJECTS)
+        self.assertEqual(found, expected)
+        for path, name in self.SUBJECTS:
+            reader = self.reader(path, name)
+            with self.assertRaises(ValueError, msg=path):
+                reader('{"a": 1, "a": 2}')
+
+    def test_every_outside_copy_reads_a_clean_document(self):
+        for path, name in self.SUBJECTS:
+            reader = self.reader(path, name)
+            self.assertEqual(
+                reader('{"a": [1, true, null, "x"]}'),
+                {"a": [1, True, None, "x"]},
+                path,
+            )
+
+    def test_every_outside_copy_reads_the_loose_constants(self):
+        for path, name in self.SUBJECTS:
+            reader = self.reader(path, name)
+            self.assertEqual(
+                reader('{"a": Infinity}'),
+                {"a": float("inf")},
+                path,
+            )
+            self.assertEqual(
+                reader('{"a": -Infinity}'),
+                {"a": float("-inf")},
+                path,
+            )
+            self.assertTrue(
+                math.isnan(reader('{"a": NaN}')["a"]), path
+            )
+            self.assertTrue(
+                math.isnan(reader("[NaN]")[0]), path
+            )
+
+    def test_every_outside_copy_refuses_a_trailing_comma(self):
+        for path, name in self.SUBJECTS:
+            reader = self.reader(path, name)
+            for text in ('{"a": 1,}', "[1, 2,]"):
+                with self.assertRaises(
+                    ValueError, msg=(path, text)
+                ):
+                    reader(text)
 
 
 class TestCacheBuildStateReading(unittest.TestCase):
