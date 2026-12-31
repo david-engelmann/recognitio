@@ -1347,3 +1347,52 @@ class TestRepoLineProblems(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FanoutTimeoutTestCase(unittest.TestCase):
+    """Round 40 repair 3. Both fanout children carry a timeout."""
+
+    def _stalled(self, *args, **kwargs):
+        if "timeout" not in kwargs:
+            raise AssertionError("the child call carries no timeout")
+        raise subprocess.TimeoutExpired(
+            cmd="child", timeout=kwargs["timeout"]
+        )
+
+    def test_a_stalled_git_show_reading_names_its_problem(self):
+        mod = load_script("check_fanout")
+        record = {
+            "reviews": [
+                {"findings": [{"location": {"file": "a.py", "line": 3}}]}
+            ]
+        }
+        original = subprocess.run
+        subprocess.run = self._stalled
+        try:
+            problems = mod.repo_line_problems(
+                record, {"head": "abc123"}, Path(".")
+            )
+        finally:
+            subprocess.run = original
+        self.assertTrue(
+            any("timed out after" in problem for problem in problems),
+            problems,
+        )
+
+    def test_a_stalled_packet_checker_child_names_its_problem(self):
+        mod = load_script("check_fanout")
+        with RetryingTemporaryDirectory() as tmp:
+            manifest_path = Path(tmp) / "manifest.json"
+            manifest_path.write_text("{}")
+            original = subprocess.run
+            subprocess.run = self._stalled
+            try:
+                problems = mod.repo_packet_problems(
+                    manifest_path, {}, Path(tmp)
+                )
+            finally:
+                subprocess.run = original
+        self.assertTrue(
+            any("timed out after" in problem for problem in problems),
+            problems,
+        )

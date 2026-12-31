@@ -52,6 +52,26 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "workflows" / "findings.schema.json"
 PROOF_RUN = ROOT / "workflows" / "proof-run" / "run-record.json"
 
+# Timeout basis. Every child this gate launches carries a
+# timeout in the packet verifier its form, a named constant
+# whose expiry becomes a named problem in the gate voice,
+# because a stalled child must fail the run and never hang it.
+# The git show reading takes the packet verifier its 120
+# second figure, the stall guard the extractor states for the
+# same shape of read, far above a single file read at a head.
+# The packet checker child takes the larger figure below,
+# because it is the heaviest child any gate launches, a full
+# recount of the packet the run names. The drive evidence of
+# Round 40 priced that recount at past 300 seconds on a packet
+# of 18,506,155 bytes, and the gate runner its step bound of
+# 3,600 seconds stands as the outer bound this figure sits
+# under, so a checker still working at this limit on a packet
+# the gate is asked to stamp is read as stalled rather than
+# slow, and the run fails naming the timeout instead of
+# hanging in silence.
+PROCESS_TIMEOUT_SECONDS = 120
+CHECKER_TIMEOUT_SECONDS = 1800
+
 # The concurrency ceilings the round 15 research closed on
 # primary. Local dynamic workflows run 16 agents concurrently
 # and Managed Agents runs 64, each with 1000 agents started
@@ -568,11 +588,23 @@ def repo_line_problems(record, manifest, repo):
         if not isinstance(path, str) or not isinstance(line, int):
             continue
         if path not in counts:
-            result = subprocess.run(
-                ["git", "-C", str(repo), "show", "%s:%s" % (head, path)],
-                capture_output=True, text=True,
-                env=scrubbed_child_env(),
-            )
+            try:
+                result = subprocess.run(
+                    ["git", "-C", str(repo), "show", "%s:%s" % (head, path)],
+                    capture_output=True, text=True,
+                    env=scrubbed_child_env(),
+                    timeout=PROCESS_TIMEOUT_SECONDS,
+                )
+            except subprocess.TimeoutExpired:
+                problems.append(
+                    "%s cites %s line %d, but reading that file "
+                    "at the packet head timed out after %d "
+                    "seconds, so the cited line stands "
+                    "unverified and the location is refused"
+                    % (where, path, line, PROCESS_TIMEOUT_SECONDS)
+                )
+                counts[path] = None
+                continue
             counts[path] = (
                 len(result.stdout.splitlines())
                 if result.returncode == 0 else None
@@ -616,10 +648,18 @@ def repo_packet_problems(manifest_path, manifest, repo):
         command += ["--expect-base", str(manifest["base"])]
     if isinstance(manifest, dict) and manifest.get("merge_base"):
         command += ["--expect-merge-base", str(manifest["merge_base"])]
-    result = subprocess.run(
-        command, capture_output=True, text=True,
-        env=scrubbed_child_env(),
-    )
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True,
+            env=scrubbed_child_env(),
+            timeout=CHECKER_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return [
+            "the packet check timed out after %d seconds, so "
+            "the packet this run names stands unverified and "
+            "the run is refused" % CHECKER_TIMEOUT_SECONDS
+        ]
     if result.returncode == 0:
         return []
     lines = [

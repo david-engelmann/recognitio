@@ -9910,3 +9910,251 @@ class TestSeveredKeyBlocksAndChunkBodies(unittest.TestCase):
             )
         )
 
+
+
+class TestChangeSizeBound(unittest.TestCase):
+    """Round 40 repair 1. The change size bound refuses at the door."""
+
+    def _combined_output(self, result, out):
+        texts = [result.stdout or "", result.stderr or ""]
+        manifest = Path(out) / "manifest.json"
+        if manifest.exists():
+            texts.append(manifest.read_text())
+        return "\n".join(texts)
+
+    def test_a_file_just_over_the_file_bound_is_refused_in_the_tool_voice(self):
+        with RetryingTemporaryDirectory() as tmp:
+            big = b"line\n" * (extract_mod.MAX_CHANGED_FILE_BYTES // 5 + 1)
+            self.assertGreater(len(big), extract_mod.MAX_CHANGED_FILE_BYTES)
+            repo = make_repo(tmp, [
+                {"seed.py": "x = 1\n"},
+                {"big.txt": big},
+            ])
+            out = Path(tmp) / "out"
+            result = run_extract_cli(repo, out, "--range", "HEAD~1..HEAD")
+            combined = self._combined_output(result, out)
+            self.assertEqual(result.returncode, 2, combined)
+            self.assertIn(
+                "measures %d bytes" % len(big), combined
+            )
+            self.assertIn(
+                "over the limit of %d bytes"
+                % extract_mod.MAX_CHANGED_FILE_BYTES,
+                combined,
+            )
+            self.assertIn("Split the change into smaller ranges", combined)
+
+    def test_a_file_just_under_the_file_bound_produces_its_packet(self):
+        with RetryingTemporaryDirectory() as tmp:
+            unit = b"y" * 99 + b"\n"
+            body = unit * ((extract_mod.MAX_CHANGED_FILE_BYTES - 1) // 100)
+            body += b"z" * (
+                extract_mod.MAX_CHANGED_FILE_BYTES - 1 - len(body)
+            )
+            self.assertEqual(
+                len(body), extract_mod.MAX_CHANGED_FILE_BYTES - 1
+            )
+            self.assertGreater(
+                extract_mod.MAX_CHANGE_TOTAL_BYTES, 2 * len(body)
+            )
+            changed = b"w" * 99 + b"\n" + body[100:]
+            repo = make_repo(tmp, [
+                {"big.txt": body},
+                {"big.txt": changed},
+            ])
+            out = Path(tmp) / "out"
+            result = run_extract_cli(repo, out, "--range", "HEAD~1..HEAD")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            manifest = read_manifest(out)
+            self.assertTrue(manifest["verified"], manifest["discrepancies"])
+            self.assertEqual(
+                [entry["path"] for entry in manifest["files"]], ["big.txt"]
+            )
+
+    def test_many_files_under_the_file_bound_meet_the_total_bound(self):
+        with RetryingTemporaryDirectory() as tmp:
+            chunk = b"a" * 15000000
+            self.assertLess(len(chunk), extract_mod.MAX_CHANGED_FILE_BYTES)
+            self.assertGreater(
+                3 * len(chunk), extract_mod.MAX_CHANGE_TOTAL_BYTES
+            )
+            repo = make_repo(tmp, [
+                {"seed.py": "x = 1\n"},
+                {"one.txt": chunk, "two.txt": chunk, "three.txt": chunk},
+            ])
+            out = Path(tmp) / "out"
+            result = run_extract_cli(repo, out, "--range", "HEAD~1..HEAD")
+            combined = self._combined_output(result, out)
+            self.assertEqual(result.returncode, 2, combined)
+            self.assertIn("across its changed files", combined)
+            self.assertIn(
+                "over the limit of %d bytes"
+                % extract_mod.MAX_CHANGE_TOTAL_BYTES,
+                combined,
+            )
+            self.assertIn("Split the change into smaller ranges", combined)
+
+    def test_the_refusal_names_the_measured_size_and_the_bound(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = make_repo(tmp, [
+                {"seed.py": "x = 1\n"},
+                {"big.txt": b"b" * 2000},
+            ])
+            base = git(repo, "rev-parse", "HEAD~1")
+            head = git(repo, "rev-parse", "HEAD")
+            entries = [
+                {"status": "added", "old_path": None, "path": "big.txt"}
+            ]
+            with mock.patch.object(
+                extract_mod, "MAX_CHANGED_FILE_BYTES", 1000
+            ):
+                with self.assertRaises(extract_mod.GitError) as caught:
+                    extract_mod.refuse_oversized_change(
+                        repo, base, head, entries
+                    )
+            message = str(caught.exception)
+            self.assertIn("2000", message)
+            self.assertIn("1000", message)
+            with mock.patch.object(
+                extract_mod, "MAX_CHANGED_FILE_BYTES", 100000
+            ):
+                self.assertIsNone(
+                    extract_mod.refuse_oversized_change(
+                        repo, base, head, entries
+                    )
+                )
+
+    def test_a_shrinking_file_is_refused_at_its_old_side_measure(self):
+        with RetryingTemporaryDirectory() as tmp:
+            unit = b"y" * 99 + b"\n"
+            body = unit * (extract_mod.MAX_CHANGED_FILE_BYTES // 100 + 1)
+            self.assertGreater(len(body), extract_mod.MAX_CHANGED_FILE_BYTES)
+            repo = make_repo(tmp, [
+                {"big.txt": body},
+                {"big.txt": b"small\n"},
+            ])
+            out = Path(tmp) / "out"
+            result = run_extract_cli(repo, out, "--range", "HEAD~1..HEAD")
+            combined = self._combined_output(result, out)
+            self.assertEqual(result.returncode, 2, combined)
+            self.assertIn(
+                "measures %d bytes" % len(body), combined
+            )
+            self.assertIn(
+                "over the limit of %d bytes"
+                % extract_mod.MAX_CHANGED_FILE_BYTES,
+                combined,
+            )
+            self.assertIn("Split the change into smaller ranges", combined)
+
+    def test_two_modified_files_meet_the_total_bound_on_both_sides(self):
+        with RetryingTemporaryDirectory() as tmp:
+            first = b"\x00" + b"a" * 18999999
+            second = b"\x00" + b"b" * 18999999
+            self.assertEqual(len(first), 19000000)
+            self.assertLess(len(first), extract_mod.MAX_CHANGED_FILE_BYTES)
+            self.assertLess(
+                2 * len(first), extract_mod.MAX_CHANGE_TOTAL_BYTES
+            )
+            self.assertGreater(
+                4 * len(first), extract_mod.MAX_CHANGE_TOTAL_BYTES
+            )
+            repo = make_repo(tmp, [
+                {"one.bin": first, "two.bin": first},
+                {"one.bin": second, "two.bin": second},
+            ])
+            out = Path(tmp) / "out"
+            result = run_extract_cli(repo, out, "--range", "HEAD~1..HEAD")
+            combined = self._combined_output(result, out)
+            self.assertEqual(result.returncode, 2, combined)
+            self.assertIn(
+                "the change measures %d bytes" % (4 * len(first)), combined
+            )
+            self.assertIn("across its changed files", combined)
+            self.assertIn(
+                "over the limit of %d bytes"
+                % extract_mod.MAX_CHANGE_TOTAL_BYTES,
+                combined,
+            )
+            self.assertIn("Split the change into smaller ranges", combined)
+
+    def test_a_modification_and_a_typechange_count_their_old_side(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = make_repo(tmp, [
+                {"big.txt": b"b" * 2000},
+                {"big.txt": b"s" * 6},
+            ])
+            base = git(repo, "rev-parse", "HEAD~1")
+            head = git(repo, "rev-parse", "HEAD")
+            for status in ("modified", "typechange"):
+                entries = [
+                    {"status": status, "old_path": None, "path": "big.txt"}
+                ]
+                with mock.patch.object(
+                    extract_mod, "MAX_CHANGED_FILE_BYTES", 1000
+                ):
+                    with self.assertRaises(extract_mod.GitError) as caught:
+                        extract_mod.refuse_oversized_change(
+                            repo, base, head, entries
+                        )
+                message = str(caught.exception)
+                self.assertIn("2000", message)
+                self.assertIn("1000", message)
+            entries = [
+                {"status": "modified", "old_path": None, "path": "big.txt"}
+            ]
+            with mock.patch.object(
+                extract_mod, "MAX_CHANGED_FILE_BYTES", 100000
+            ):
+                self.assertIsNone(
+                    extract_mod.refuse_oversized_change(
+                        repo, base, head, entries
+                    )
+                )
+
+
+class TestBatchReadBound(unittest.TestCase):
+    """Round 40 repair 2. The batch reading path carries a stall bound."""
+
+    def test_the_batch_reader_serves_a_real_blob(self):
+        with RetryingTemporaryDirectory() as tmp:
+            repo = make_repo(tmp, [{"a.py": "x = 1\n"}])
+            oid = git(repo, "rev-parse", "HEAD:a.py")
+            found = extract_mod.blob_bytes_batch(repo, {"k": oid})
+            self.assertEqual(found.get("k"), b"x = 1\n")
+            self.assertEqual(
+                extract_mod.BATCH_READ_TIMEOUT_SECONDS,
+                extract_mod.PROCESS_TIMEOUT_SECONDS,
+            )
+
+    def test_a_stalled_batch_process_meets_the_bound_in_the_runner_voice(self):
+        read_fd, write_fd = os.pipe()
+
+        class FakeProc:
+            def __init__(self):
+                self.stdin = io.BytesIO()
+                self.stdout = os.fdopen(read_fd, "rb")
+
+            def wait(self, timeout=None):
+                return 0
+
+            def kill(self):
+                pass
+
+        fake = FakeProc()
+        try:
+            with mock.patch.object(
+                extract_mod.subprocess, "Popen", return_value=fake
+            ), mock.patch.object(
+                extract_mod, "BATCH_READ_TIMEOUT_SECONDS", 1
+            ):
+                with self.assertRaises(extract_mod.GitError) as caught:
+                    extract_mod.blob_bytes_batch(
+                        Path("."), {"k": "0" * 40}
+                    )
+        finally:
+            os.close(write_fd)
+            fake.stdout.close()
+        message = str(caught.exception)
+        self.assertIn("command timed out after 1 seconds", message)
+        self.assertIn("cat-file", message)
