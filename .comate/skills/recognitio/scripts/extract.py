@@ -58,6 +58,11 @@ try:
 except ImportError:  # pragma: no cover, the shipped hosts carry fcntl
     fcntl = None
 
+try:
+    import select
+except ImportError:  # pragma: no cover, the shipped hosts carry select
+    select = None
+
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 EXTRACTOR_VERSION = "1.3.0"
 SOURCE_EXTS = {".py", ".js", ".jsx", ".ts", ".tsx", ".rs", ".go"}
@@ -91,6 +96,22 @@ MAX_FINDINGS_ACCOUNTED = 100
 # tree offers, and a range of any size completes as more batches
 # rather than as one search that outgrows the limit.
 MAX_BULK_SEARCH_TERMS = 25
+
+# The change size bounds. A change whose changed files measure
+# past these bounds is refused at input reading, before any diff
+# body is read, because the cost of the reading tiers grows with
+# the bytes of the change itself and a run past these bounds has
+# no stated span a caller can wait against. Measured against the
+# shapes the drives of this tree certify, the largest single file
+# standing in a verified packet measures about ten megabytes and
+# the heaviest whole change, counting the old side and the new
+# side of every changed file together, measures about twenty
+# megabytes, so each bound stands at about twice the heaviest
+# certified shape of its kind. The refusal names the remedy the
+# budget refusal already speaks, the change split into smaller
+# ranges, in the words that refusal uses.
+MAX_CHANGED_FILE_BYTES = 20000000
+MAX_CHANGE_TOTAL_BYTES = 40000000
 
 STATUS_NAMES = {
     "A": "added",
@@ -1117,6 +1138,14 @@ def _graft_pin_path():
 # rather than slow, and the batching cap is what keeps that reading
 # true as ranges grow.
 PROCESS_TIMEOUT_SECONDS = 120
+
+# The batch reader its stall bound takes the same figure and the
+# same basis as the runner bound above. The batch process is a
+# child like any other, and a wait for more of its bytes that
+# stands still for this long is read as stalled rather than slow,
+# so the reading path fails the run in the runner its timeout
+# voice instead of blocking past every stated bound.
+BATCH_READ_TIMEOUT_SECONDS = PROCESS_TIMEOUT_SECONDS
 
 
 COMMAND_DISPLAY_LIMIT = 512
@@ -2839,6 +2868,91 @@ def show_companion_file(repo, head, path):
     return companion_read_text(file_bytes(repo, head, path))
 
 
+def _tree_blob_sizes(repo, ref):
+    """The blob sizes standing in the tree at a ref, by path.
+
+    Read from the one recursive listing of the tree in its long
+    form, which names the size of every blob it carries. Entries
+    that carry no blob size, the tree entries and the submodule
+    entries among them, stand absent from the map, so a caller
+    measures only the blobs a change can carry bytes in. A
+    listing that fails raises in the run voice, under the
+    rule the tree listing reader states at its own spot, so
+    a failed measurement never stands as a change measured
+    at nothing.
+    """
+    result = run_git(
+        repo, ["ls-tree", "-r", "-l", "-z", ref], check=False,
+        global_flags=["--attr-source=" + ref],
+    )
+    if result.returncode != 0:
+        raise GitError(
+            "git ls-tree failed with exit %d: %s"
+            % (result.returncode, result.stderr.strip())
+        )
+    sizes = {}
+    for record in result.stdout.split("\0"):
+        if not record.strip():
+            continue
+        meta, _, path = record.partition("\t")
+        fields = meta.split()
+        if len(fields) >= 4 and fields[1] == "blob":
+            try:
+                sizes[path] = int(fields[3])
+            except ValueError:
+                continue
+    return sizes
+
+
+def refuse_oversized_change(repo, diff_base, head, files):
+    """Refuse a change whose changed files measure past the bounds.
+
+    The measure counts the old side and the new side of every
+    changed file, each side read from the tree listing of the
+    endpoint that carries it, so a file stands measured at the
+    size it stands in the range however the range spells it. A
+    single file past the file bound is refused naming that file
+    and its measure, and a change past the whole change bound is
+    refused naming the total, and both refusals name the remedy
+    in the words the budget refusal uses.
+    """
+    base_sizes = _tree_blob_sizes(repo, diff_base)
+    head_sizes = _tree_blob_sizes(repo, head)
+    total = 0
+    for entry in files:
+        measured = []
+        if entry["status"] != "added":
+            base_path = entry.get("old_path") or entry["path"]
+            size = base_sizes.get(base_path)
+            if size is not None:
+                measured.append(size)
+        if entry["status"] != "deleted":
+            size = head_sizes.get(entry["path"])
+            if size is not None:
+                measured.append(size)
+        for size in measured:
+            if size > MAX_CHANGED_FILE_BYTES:
+                raise GitError(
+                    "the changed file %s measures %d bytes, over "
+                    "the limit of %d bytes this tool reads in one "
+                    "file. Split the change into smaller ranges, "
+                    "then run again"
+                    % (
+                        display_path(entry["path"]), size,
+                        MAX_CHANGED_FILE_BYTES,
+                    )
+                )
+        total += sum(measured)
+    if total > MAX_CHANGE_TOTAL_BYTES:
+        raise GitError(
+            "the change measures %d bytes across its changed "
+            "files, over the limit of %d bytes this tool reads "
+            "in one run. Split the change into smaller ranges, "
+            "then run again"
+            % (total, MAX_CHANGE_TOTAL_BYTES)
+        )
+
+
 def fetch_change(repo, diff_base, head):
     """Fetch the change channels between a diff base and a head.
 
@@ -2865,6 +2979,12 @@ def fetch_change(repo, diff_base, head):
         repo, ["diff", "--name-status", "-z", "-M", "-C", "--find-copies-harder"] + DIFF_FLAGS
         + [diff_base, head], global_flags=attr_flags
     ).stdout
+    # The size refusal stands at input reading, after the name
+    # status reading names the changed files and before any diff
+    # body is read, so an oversized change is refused in the tool
+    # voice at the door and never priced by the tiers below.
+    files = parse_name_status_z(status_text)
+    refuse_oversized_change(repo, diff_base, head, files)
     # The counts are read under the histogram algorithm, the same
     # algorithm both diff bodies in this fetch are produced under.
     # Git's default algorithm pairs repeated lines differently, so
@@ -2889,7 +3009,6 @@ def fetch_change(repo, diff_base, head):
         ["diff", "--histogram", "--find-renames", "--find-copies", "--find-copies-harder", "-U0"]
         + DIFF_FLAGS + [diff_base, head], global_flags=attr_flags
     ).stdout
-    files = parse_name_status_z(status_text)
     stats, binary_paths = parse_numstat_z(numstat_text)
     # Every chunk the fetch returns stands in the one canonical
     # spelling sanitize_packet_text gives it, so the body the
@@ -4528,6 +4647,82 @@ def tree_entries_at_head(repo, head):
     return entries
 
 
+class _BatchReader:
+    """One buffered reader over the batch stream, with a stall bound.
+
+    Every wait for more bytes from the stream carries the batch
+    read bound, counted as a readiness wait on the stream itself,
+    and the bytes are read from the stream descriptor, so no
+    buffered layer stands between the wait and the read. A wait
+    that expires kills the reading in the runner its timeout
+    voice, naming the bound and the batch command, because a
+    batch process stalled in the middle of a blob is a stalled
+    child like any other. Where the host carries no readiness
+    wait, the read stands as it always stood, a plain read on
+    the descriptor.
+    """
+
+    def __init__(self, stream, argv):
+        self.stream = stream
+        self.argv = argv
+        self.buffer = bytearray()
+        self.at_eof = False
+
+    def _fill(self):
+        if select is not None:
+            ready, _, _ = select.select(
+                [self.stream], [], [], BATCH_READ_TIMEOUT_SECONDS
+            )
+            if not ready:
+                raise GitError(
+                    "command timed out after %d seconds: %s"
+                    % (
+                        BATCH_READ_TIMEOUT_SECONDS,
+                        command_display(self.argv),
+                    )
+                )
+        chunk = os.read(self.stream.fileno(), 65536)
+        if chunk:
+            self.buffer.extend(chunk)
+        else:
+            self.at_eof = True
+
+    def read_line(self):
+        """The next line of the stream, with its ending kept."""
+        while True:
+            mark = self.buffer.find(b"\n")
+            if mark >= 0:
+                line = bytes(self.buffer[:mark + 1])
+                del self.buffer[:mark + 1]
+                return line
+            if self.at_eof:
+                line = bytes(self.buffer)
+                self.buffer.clear()
+                return line
+            self._fill()
+
+    def read_exact(self, count):
+        """Up to count bytes of the stream, short only at its end."""
+        while len(self.buffer) < count and not self.at_eof:
+            self._fill()
+        take = bytes(self.buffer[:count])
+        del self.buffer[:count]
+        return take
+
+    def discard(self, count):
+        """Drop count bytes of the stream, reading only to count."""
+        remaining = count
+        while remaining > 0:
+            if not self.buffer:
+                if self.at_eof:
+                    return
+                self._fill()
+                continue
+            step = min(remaining, len(self.buffer))
+            del self.buffer[:step]
+            remaining -= step
+
+
 def blob_bytes_batch(repo, wanted, limit=None):
     """The bytes of many blobs, read through one git process.
 
@@ -4556,12 +4751,12 @@ def blob_bytes_batch(repo, wanted, limit=None):
         )
     except OSError:
         return found
-    stream = proc.stdout
+    reader = _BatchReader(proc.stdout, argv)
     try:
         for key, oid in wanted.items():
             proc.stdin.write((oid + "\n").encode("utf-8"))
             proc.stdin.flush()
-            header = stream.readline().decode("utf-8", "replace").split()
+            header = reader.read_line().decode("utf-8", "replace").split()
             if len(header) < 3 or header[1] != "blob":
                 if len(header) >= 2 and header[1] == "missing":
                     continue
@@ -4571,19 +4766,14 @@ def blob_bytes_batch(repo, wanted, limit=None):
             except ValueError:
                 break
             if limit is None:
-                data = stream.read(size)
-                stream.read(1)
+                data = reader.read_exact(size)
+                reader.read_exact(1)
                 if len(data) == size:
                     found[key] = data
             else:
                 take = min(size, limit)
-                data = stream.read(take)
-                remaining = size - take + 1
-                while remaining > 0:
-                    chunk = stream.read(min(remaining, 1 << 20))
-                    if not chunk:
-                        break
-                    remaining -= len(chunk)
+                data = reader.read_exact(take)
+                reader.discard(size - take + 1)
                 if len(data) == take:
                     found[key] = data
     except (OSError, ValueError):
@@ -4594,7 +4784,7 @@ def blob_bytes_batch(repo, wanted, limit=None):
         except OSError:
             pass
         try:
-            stream.close()
+            proc.stdout.close()
         except OSError:
             pass
         try:
