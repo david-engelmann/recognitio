@@ -199,6 +199,7 @@ The same packet names the test files that mention the changed code, `tests/test_
 | Recount every file, hunk and line by two separate git invocations and mark the packet verified only when both counts agree | Prove the change is correct or safe |
 | Check a packet directory against its schema, its recorded refs and a fresh recount with `scripts/check_packet.py` | Approve, reject or comment on the pull request |
 | Refuse a shallow clone, and in pull request mode stop when a ref is missing from the clone, saying to fetch it | Fetch refs or clone anything for you |
+| Refuse a change before reading its diff when one side of a changed file is over 20,000,000 bytes, or when the old and new sides of all changed files together are over 40,000,000 bytes | Split an oversized change into smaller ranges for you |
 
 ## Related tools
 
@@ -491,7 +492,7 @@ A run writes two files into the output directory. The packet file is the reading
 
 The script at `scripts/check_packet.py` validates a packet directory before a review is stamped on it, checking the manifest against the schema at `scripts/packet-manifest.schema.json`, confirming the recorded refs, recounting the recorded change, and reading the packet body against the manifest and the recount, so a packet edited or invented after its run cannot keep the stamp on anything the repository grounds. The one passage the stamp does not recount is the passage of the history tier naming prior pull requests touching the most changed files, which the check holds against the record the manifest carries beside the packet rather than re-deriving it from the repository, because two environments can honestly report different live state for it. The head the manifest records must be the current head of the repository the check runs against, and a packet whose recorded head stands behind that head is refused as stale, where stale names that condition alone and not any decay in the packet. A packet built for a named commit stamps in a checkout standing at that commit.
 
-Stamp a packet directory with the packet check.
+Check a packet directory with this command before stamping a review on it.
 
 ```bash
 python3 scripts/\
